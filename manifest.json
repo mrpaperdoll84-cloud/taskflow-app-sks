@@ -1,0 +1,10 @@
+{
+  "name": "TaskFlow - 階層型タスク＆タイムライン管理",
+  "short_name": "TaskFlow",
+  "description": "階層型リストと日付・時間管理を組み合わせた個人向けタスク管理アプリ",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#4f46e5",
+  "lang": "ja"
+}
