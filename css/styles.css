@@ -2352,20 +2352,49 @@ button:disabled {
   }
 
 .fab-dock {
-    left: 14px;
-    right: 14px;
-    bottom: calc(14px + var(--safe-bottom));
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--safe-bottom));
   }
 
   .fab-row {
     width: 100%;
-    justify-content: space-between;
+    padding: 5px;
+    gap: 6px;
+    border-radius: var(--radius-full);
+    background: #313e54;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
   }
 
   .fab-pill-group {
-    margin-left: 44px;
+    display: contents;
   }
-}
+
+  .fab-pill-divider {
+    display: none;
+  }
+
+  .fab-pill-btn {
+    flex: 1;
+    width: auto;
+    height: 46px;
+    border-radius: var(--radius-full);
+    color: #f8fafc;
+  }
+
+  .fab-pill-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+
+  .fab-primary {
+    flex: 1;
+    width: auto;
+    height: 46px;
+    border-radius: var(--radius-full);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+  }
 
 /* ==========================================================================
    Detail Modal Compact Layout (Step 1)
