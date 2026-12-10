@@ -2361,6 +2361,10 @@ button:disabled {
     width: 100%;
     justify-content: space-between;
   }
+
+  .fab-pill-group {
+    margin-left: 44px;
+  }
 }
 
 /* ==========================================================================
