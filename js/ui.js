@@ -1,0 +1,1821 @@
+(function (global) {
+  'use strict';
+
+  const {
+    SMART_VIEWS,
+    PASTEL_COLORS,
+    PRIORITIES,
+    RECURRENCE_LABELS
+  } = global.TaskFlowConstants;
+  const {
+    getTodayStr,
+    addDays,
+    getNextMonday,
+    timeToMinutes,
+    minutesToTime,
+    getDurationMinutes,
+    formatDurationMinutes,
+    formatDateLabel,
+    isOverdue,
+    formatBytes,
+    escapeHtml
+  } = global.TaskFlowUtils;
+  const Storage = global.TaskFlowStorage;
+  const State = global.TaskFlowState;
+  const Timeline = global.TaskFlowTimeline;
+
+  // UI transient state
+  let editingTaskId = null;
+  let detailOriginalSnapshot = null;
+  let detailDurationMinutes = 60; // ▼ 追加：現在の所要時間（初期値は60分）
+  let quickAddCarriedDetails = null;
+  let editingNodeId = null;
+  let pendingRestorePreview = null;
+  let confirmCallback = null;
+
+  // DOM References
+  const el = {};
+
+  function cacheElements() {
+    el.sidebar = document.getElementById('sidebar');
+    el.sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    el.sidebarOpenBtn = document.getElementById('sidebar-open-btn');
+    el.bottomSidebarOpenBtn = document.getElementById('bottom-sidebar-open-btn');
+    el.sidebarCloseBtn = document.getElementById('sidebar-close-btn');
+    el.searchInput = document.getElementById('search-input');
+    el.searchClearBtn = document.getElementById('search-clear-btn');
+    el.smartViewsList = document.getElementById('smart-views-list');
+    el.hierarchyTree = document.getElementById('hierarchy-tree');
+    el.addFolderListBtn = document.getElementById('add-folder-list-btn');
+    el.openSettingsBtn = document.getElementById('open-settings-btn');
+
+    el.mainArea = document.querySelector('.main-area');
+    el.mainScroll = document.getElementById('main-scroll');
+    el.mainViewTitle = document.getElementById('main-view-title');
+    el.mainViewCount = document.getElementById('main-view-count');
+    el.activeFilterPills = document.getElementById('active-filter-pills');
+    el.headerDetailAddBtn = document.getElementById('header-detail-add-btn');
+
+    el.backupBanner = document.getElementById('backup-banner');
+    el.bannerBackupNowBtn = document.getElementById('banner-backup-now-btn');
+    el.bannerBackupDismissBtn = document.getElementById('banner-backup-dismiss-btn');
+
+    el.miniTimelineSection = document.getElementById('mini-timeline-section');
+    el.taskListContainer = document.getElementById('task-list-container');
+    el.paginationContainer = document.getElementById('pagination-container');
+
+    el.fabAddBtn = document.getElementById('fab-add-btn');
+    el.toggleViewModeBtn = document.getElementById('toggle-view-mode-btn');
+    el.viewModeIconDetailed = document.getElementById('view-mode-icon-detailed');
+    el.viewModeIconSimple = document.getElementById('view-mode-icon-simple');
+    el.viewModeLabel = document.getElementById('view-mode-label');
+    el.toggleSortGroupBtn = document.getElementById('toggle-sort-group-btn');
+    el.sortGroupPopover = document.getElementById('sort-group-popover');
+
+    el.toastContainer = document.getElementById('toast-container');
+
+    // Quick Add Modal
+    // Quick Add Modal
+    el.quickAddModal = document.getElementById('quick-add-modal');
+    el.quickAddForm = document.getElementById('quick-add-form');
+    el.quickTaskTitle = document.getElementById('quick-task-title');
+    el.quickTaskList = document.getElementById('quick-task-list');
+    el.quickListBtn = document.getElementById('quick-list-btn');   // ▼ 追加
+    el.quickListDot = document.getElementById('quick-list-dot');   // ▼ 追加
+    el.quickListName = document.getElementById('quick-list-name'); // ▼ 追加
+    el.quickListMenu = document.getElementById('quick-list-menu'); // ▼ 追加
+    el.quickTaskDate = document.getElementById('quick-task-date');
+    el.quickAddToDetailBtn = document.getElementById('quick-add-to-detail-btn');
+
+    // Detail Modal
+    el.taskDetailModal = document.getElementById('task-detail-modal');
+    el.taskDetailModalTitle = document.getElementById('task-detail-modal-title');
+    el.taskDetailForm = document.getElementById('task-detail-form');
+    el.detailCompleteToggle = document.getElementById('detail-complete-toggle');
+    el.detailDuplicateBtn = document.getElementById('detail-duplicate-btn');
+    el.detailDeleteBtn = document.getElementById('detail-delete-btn');
+    el.detailTitle = document.getElementById('detail-title');
+    el.detailList = document.getElementById('detail-list');
+    el.detailListBtn = document.getElementById('detail-list-btn');   // ▼ 追加
+    el.detailListMenu = document.getElementById('detail-list-menu'); // ▼ 追加
+    el.detailListDot = document.getElementById('detail-list-dot');
+    el.detailListName = document.getElementById('detail-list-name');
+    el.detailDueDate = document.getElementById('detail-due-date');
+    el.detailClearDateBtn = document.getElementById('detail-clear-date-btn');
+    el.detailAllDay = document.getElementById('detail-all-day');
+    el.detailTimeFields = document.getElementById('detail-time-fields');
+    el.detailStartTime = document.getElementById('detail-start-time');
+    el.detailEndTime = document.getElementById('detail-end-time');
+    el.detailDurationText = document.getElementById('detail-duration-text');
+    el.detailPriorityBtn = document.getElementById('detail-priority-btn');
+    el.detailPriorityIcon = document.getElementById('detail-priority-icon');
+    el.detailPriorityGroup = document.getElementById('detail-priority-group');
+    el.detailRecurrence = document.getElementById('detail-recurrence');
+    el.detailWaiting = document.getElementById('detail-waiting');
+    el.detailMemo = document.getElementById('detail-memo');
+    el.detailAutosaveHint = document.getElementById('detail-autosave-hint');
+    el.detailModalFooter = document.getElementById('detail-modal-footer');
+    el.detailToQuickBtn = document.getElementById('detail-to-quick-btn');
+    el.detailSaveBtn = document.getElementById('detail-save-btn');
+    
+    // Node Editor Modal
+    el.nodeEditorModal = document.getElementById('node-editor-modal');
+    el.nodeEditorTitle = document.getElementById('node-editor-title');
+    el.nodeEditorForm = document.getElementById('node-editor-form');
+    el.nodeDeleteBtn = document.getElementById('node-delete-btn');
+    el.nodeTypeGroup = document.getElementById('node-type-group');
+    el.nodeNameInput = document.getElementById('node-name-input');
+    el.nodeParentGroup = document.getElementById('node-parent-group');
+    el.nodeParentSelect = document.getElementById('node-parent-select');
+    el.pastelColorPicker = document.getElementById('pastel-color-picker');
+    el.nodeOrderGroup = document.getElementById('node-order-group');
+    el.nodeOrderPreview = document.getElementById('node-order-preview');
+    el.nodeMoveUpBtn = document.getElementById('node-move-up-btn');
+    el.nodeMoveDownBtn = document.getElementById('node-move-down-btn');
+
+    // Settings Modal
+    el.settingsModal = document.getElementById('settings-modal');
+    el.settingShowCompleted = document.getElementById('setting-show-completed');
+    el.settingAccentMode = document.getElementById('setting-accent-mode');
+    el.settingTimelineRange = document.getElementById('setting-timeline-range');
+    el.cleanupEligibleInfo = document.getElementById('cleanup-eligible-info');
+    el.cleanupOldCompletedBtn = document.getElementById('cleanup-old-completed-btn');
+    el.lastBackupDateText = document.getElementById('last-backup-date-text');
+    el.exportJsonBtn = document.getElementById('export-json-btn');
+    el.restoreJsonInput = document.getElementById('restore-json-input');
+    el.restorePreviewPanel = document.getElementById('restore-preview-panel');
+    el.restoreMetaFilename = document.getElementById('restore-meta-filename');
+    el.restoreMetaDate = document.getElementById('restore-meta-date');
+    el.restoreMetaTasks = document.getElementById('restore-meta-tasks');
+    el.restoreMetaLists = document.getElementById('restore-meta-lists');
+    el.restoreCancelBtn = document.getElementById('restore-cancel-btn');
+    el.restoreConfirmBtn = document.getElementById('restore-confirm-btn');
+    el.storageUsedText = document.getElementById('storage-used-text');
+    el.storageTasksText = document.getElementById('storage-tasks-text');
+    el.storagePercentText = document.getElementById('storage-percent-text');
+    el.storageBarFill = document.getElementById('storage-bar-fill');
+    el.storageWarningBox = document.getElementById('storage-warning-box');
+
+    // Confirm Modal
+    el.confirmModal = document.getElementById('confirm-modal');
+    el.confirmModalTitle = document.getElementById('confirm-modal-title');
+    el.confirmModalMessage = document.getElementById('confirm-modal-message');
+    el.confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+    el.confirmOkBtn = document.getElementById('confirm-ok-btn');
+  }
+
+  /* =========================================================
+     SVG Icons
+     ========================================================= */
+
+  function getSmartViewIcon(iconName) {
+    const icons = {
+      inbox: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>',
+      layers: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
+      sun: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>',
+      sunrise: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 18a5 5 0 0 0-10 0"></path><line x1="12" y1="9" x2="12" y2="2"></line><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"></line><line x1="1" y1="18" x2="3" y2="18"></line><line x1="21" y1="18" x2="23" y2="18"></line><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"></line><line x1="23" y1="22" x2="1" y2="22"></line><polyline points="8 6 12 2 16 6"></polyline></svg>',
+      calendar: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+      alert: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>',
+      'check-circle': '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+    };
+    return icons[iconName] || '';
+  }
+
+  /* =========================================================
+     Toast Notifications
+     ========================================================= */
+
+  function showToast(message, options = {}) {
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+
+    const textSpan = document.createElement('span');
+    textSpan.textContent = message;
+    toast.appendChild(textSpan);
+
+    if (options.undoAction) {
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'toast-undo-btn';
+      undoBtn.textContent = '取り消し';
+      undoBtn.addEventListener('click', () => {
+        options.undoAction();
+        toast.remove();
+      });
+      toast.appendChild(undoBtn);
+    }
+
+    el.toastContainer.innerHTML = '';
+    el.toastContainer.appendChild(toast);
+
+    const duration = options.duration || (options.undoAction ? 5000 : 2800);
+    setTimeout(() => {
+      if (toast.parentNode) toast.remove();
+    }, duration);
+  }
+
+  /* =========================================================
+     Confirm Dialog
+     ========================================================= */
+
+  function openConfirm(title, message, okLabel, onConfirm) {
+    el.confirmModalTitle.textContent = title;
+    el.confirmModalMessage.textContent = message;
+    el.confirmOkBtn.textContent = okLabel || '削除する';
+    confirmCallback = onConfirm;
+    el.confirmModal.classList.remove('hidden');
+  }
+
+  function closeConfirm() {
+    el.confirmModal.classList.add('hidden');
+    confirmCallback = null;
+  }
+
+  function resetViewportScroll() {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    setTimeout(() => {
+      window.scrollTo(0, 0);
+    }, 100);
+  }
+  /* =========================================================
+     Sidebar Open/Close & Swipe Gestures
+     ========================================================= */
+
+  function openSidebar() {
+    el.sidebar.classList.add('open');
+    el.sidebarBackdrop.classList.add('open');
+  }
+
+  function closeSidebar() {
+    el.sidebar.classList.remove('open');
+    el.sidebarBackdrop.classList.remove('open');
+  }
+
+  function setupSwipeGestures() {
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let trackingSidebarClose = false;
+    let trackingSidebarOpen = false;
+
+    el.sidebar.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      trackingSidebarClose = el.sidebar.classList.contains('open');
+    }, { passive: true });
+
+    el.sidebar.addEventListener('touchend', (e) => {
+      if (!trackingSidebarClose || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      trackingSidebarClose = false;
+      if (dx < -55 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        closeSidebar();
+      }
+    }, { passive: true });
+
+    el.mainArea.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const x = e.touches[0].clientX;
+      if (x <= 26 && window.innerWidth < 900 && !el.sidebar.classList.contains('open')) {
+        touchStartX = x;
+        touchStartY = e.touches[0].clientY;
+        trackingSidebarOpen = true;
+      }
+    }, { passive: true });
+
+    el.mainArea.addEventListener('touchend', (e) => {
+      if (!trackingSidebarOpen || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      trackingSidebarOpen = false;
+      if (dx > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        openSidebar();
+      }
+    }, { passive: true });
+  }
+
+  /* =========================================================
+     Render Functions
+     ========================================================= */
+
+  function renderAll() {
+    const state = State.getState();
+    renderSidebar(state);
+    renderMainHeader(state);
+    renderBackupBanner(state);
+    renderTimeline(state);
+    renderTasks(state);
+    renderFabControls(state);
+    if (!el.settingsModal.classList.contains('hidden')) {
+      renderSettingsModalContent(state);
+    }
+  }
+
+  function renderSidebar(state) {
+    const counts = State.getSidebarCounts();
+
+    // Sync search input & clear button safely
+    if (document.activeElement !== el.searchInput && el.searchInput.value !== state.searchQuery) {
+      el.searchInput.value = state.searchQuery || '';
+    }
+    el.searchClearBtn.classList.toggle('hidden', !(state.searchQuery && state.searchQuery.length > 0));
+
+    // Render Smart Views
+    el.smartViewsList.innerHTML = SMART_VIEWS.map((view) => {
+      const isActive = state.activeNav.type === 'smart' && state.activeNav.id === view.id;
+      const count = counts.smart[view.id] ?? 0;
+      return `
+        <li>
+          <button type="button" class="nav-item-btn ${isActive ? 'active' : ''}" data-nav-type="smart" data-nav-id="${view.id}">
+            <span class="nav-item-left">
+              ${getSmartViewIcon(view.icon)}
+              <span class="nav-item-label">${escapeHtml(view.label)}</span>
+            </span>
+            <span class="nav-count">${count}</span>
+          </button>
+        </li>
+      `;
+    }).join('');
+
+    // Render Hierarchy Tree (Folders + Lists)
+    const roots = State.getRootNodes();
+    el.hierarchyTree.innerHTML = roots.map((node) => {
+      const color = State.getColorById(node.colorId);
+      if (node.type === 'folder') {
+        const isActive = state.activeNav.type === 'folder' && state.activeNav.id === node.id;
+        const folderCount = counts.folders[node.id] ?? 0;
+        const children = State.getChildLists(node.id);
+        const expanded = node.expanded !== false;
+
+        const childrenHtml = expanded ? `
+          <ul class="folder-children">
+            ${children.map((child) => renderListRow(child, true, state.activeNav, counts.lists[child.id] ?? 0)).join('')}
+          </ul>
+        ` : '';
+
+        return `
+          <li class="folder-row">
+            <div class="folder-header-row ${isActive ? 'active' : ''}">
+              <button type="button" class="folder-toggle-btn ${expanded ? '' : 'collapsed'}" data-toggle-folder="${escapeHtml(node.id)}" aria-label="フォルダ開閉">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="node-select-btn" data-nav-type="folder" data-nav-id="${escapeHtml(node.id)}">
+                <span class="folder-icon-badge" style="background:${color.bg};color:${color.text};">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path>
+                  </svg>
+                </span>
+                <span class="nav-item-label">${escapeHtml(node.name)}</span>
+                <span class="nav-count">${folderCount}</span>
+              </button>
+              <div class="node-actions-wrap">
+                <button type="button" class="node-edit-btn" data-edit-node="${escapeHtml(node.id)}" title="編集" aria-label="${escapeHtml(node.name)}を編集">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            ${childrenHtml}
+          </li>
+        `;
+      }
+      return `<li>${renderListRow(node, false, state.activeNav, counts.lists[node.id] ?? 0)}</li>`;
+    }).join('');
+  }
+
+  function renderListRow(listNode, isChild, activeNav, count) {
+    const isActive = activeNav.type === 'list' && activeNav.id === listNode.id;
+    const color = State.getColorById(listNode.colorId);
+    return `
+      <div class="list-item-row ${isChild ? 'is-child' : 'is-root'} ${isActive ? 'active' : ''}">
+        <button type="button" class="node-select-btn" data-nav-type="list" data-nav-id="${escapeHtml(listNode.id)}">
+          <span class="color-swatch-dot" style="background:${color.bg};border-color:${color.border};"></span>
+          <span class="nav-item-label">${escapeHtml(listNode.name)}</span>
+          <span class="nav-count">${count}</span>
+        </button>
+        <div class="node-actions-wrap">
+          <button type="button" class="node-edit-btn" data-edit-node="${escapeHtml(listNode.id)}" title="編集" aria-label="${escapeHtml(listNode.name)}を編集">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMainHeader(state) {
+    const filtered = State.getFilteredAndSortedTasks();
+    el.mainViewTitle.textContent = State.getActiveViewTitle();
+    el.mainViewCount.textContent = `${filtered.length}件`;
+
+    const pills = [];
+    if (state.searchQuery && state.searchQuery.trim()) {
+      pills.push(`
+        <span class="filter-pill">
+          検索: "${escapeHtml(state.searchQuery.trim())}"
+          <button type="button" id="header-clear-search-btn" aria-label="検索解除" style="font-weight:700;">×</button>
+        </span>
+      `);
+    }
+    el.activeFilterPills.innerHTML = pills.join('');
+    const clearSearchInline = document.getElementById('header-clear-search-btn');
+    if (clearSearchInline) {
+      clearSearchInline.addEventListener('click', () => {
+        el.searchInput.value = '';
+        State.setSearchQuery('');
+      });
+    }
+  }
+
+  function renderBackupBanner(state) {
+    const show = Storage.shouldShowBackupBanner(state);
+    el.backupBanner.classList.toggle('hidden', !show);
+  }
+
+  function renderTimeline(state) {
+    Timeline.renderMiniTimeline(el.miniTimelineSection, state, {
+      getTaskBlockStyle: (task) => {
+        const listNode = task.listId ? State.getNodeById(task.listId) : null;
+        if (listNode) {
+          return State.getColorById(listNode.colorId);
+        }
+        return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
+      },
+      onToggleRange: () => {
+        const nextRange = state.settings.timelineRange === 'extended' ? 'normal' : 'extended';
+        State.updateSettings({ timelineRange: nextRange });
+      },
+      onToggleCollapse: () => {
+        State.updateSettings({ timelineCollapsed: !state.settings.timelineCollapsed });
+      },
+      onSelectTask: (taskId) => {
+        openDetailModal(taskId);
+      },
+      onSelectEmptySlot: (slot) => {
+        openDetailModal(null, slot);
+      }
+    });
+  }
+
+  function scrollToAndHighlightTask(taskId, { scroll = true } = {}) {
+    if (scroll) {
+      State.ensureTaskVisibleInPagination(taskId);
+    }
+    const card = el.taskListContainer.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`);
+    if (!card) return;
+    if (scroll) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    card.classList.remove('is-highlighted');
+    void card.offsetWidth;
+    card.classList.add('is-highlighted');
+    setTimeout(() => card.classList.remove('is-highlighted'), 600);
+  }
+
+  function renderTasks(state) {
+    const allFiltered = State.getFilteredAndSortedTasks();
+    const limit = State.getVisibleLimit();
+    const visibleTasks = allFiltered.slice(0, limit);
+
+    if (allFiltered.length === 0) {
+      el.taskListContainer.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">✓</div>
+          <div class="empty-state-title">表示するタスクがありません</div>
+          <div class="empty-state-sub">${state.searchQuery ? '検索条件を変更するか、' : ''}右下の「＋」ボタンから新しいタスクを追加できます</div>
+        </div>
+      `;
+      el.paginationContainer.classList.add('hidden');
+      el.paginationContainer.innerHTML = '';
+      return;
+    }
+
+const groups = State.groupTasks(visibleTasks);
+    const isSimple = state.settings.viewMode === 'simple';
+    const isNext7View = state.activeNav.type === 'smart' && state.activeNav.id === 'next7';
+    const isAllView = state.activeNav.type === 'smart' && state.activeNav.id === 'all';
+
+    el.taskListContainer.innerHTML = groups.map((group) => {
+      const isOverdueCollapsible = (isNext7View || isAllView) && group.isOverdue;
+      const isCollapsed = isOverdueCollapsible && Boolean(state.settings.overdueCollapsed);
+
+      const headerHtml = group.title ? (
+        isOverdueCollapsible
+          ? `<div class="task-group-header">
+              <button type="button" class="task-group-collapse-btn js-overdue-collapse-toggle" aria-expanded="${!isCollapsed}" title="${isCollapsed ? '遅延タスクを展開' : '遅延タスクを折りたたむ'}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+                <span class="task-group-title is-overdue">${escapeHtml(group.title)}</span>
+              </button>
+              <span class="task-group-count is-overdue">${group.tasks.length}</span>
+            </div>`
+          : `<div class="task-group-header">
+              <span class="task-group-title ${group.isOverdue ? 'is-overdue' : ''}">${escapeHtml(group.title)}</span>
+              <span class="task-group-count">${group.tasks.length}</span>
+            </div>`
+      ) : '';
+
+      // ▼ 追加：「次の7日」表示中の「今日」「明日」グループにタイムライン枠を挿入
+      const showGroupTimeline = isNext7View && (group.key === 'today' || group.key === 'tomorrow');
+      const groupTimelineHtml = showGroupTimeline
+        ? `<div class="mini-timeline-section group-timeline-section" data-group-timeline="${group.key}"></div>`
+        : '';
+
+      const cardsHtml = isCollapsed ? '' : group.tasks.map((task) => renderTaskCard(task, state, isSimple)).join('');
+      return `
+        <div class="task-group ${isCollapsed ? 'is-collapsed' : ''}">
+          ${headerHtml}
+          ${groupTimelineHtml}
+          ${isCollapsed ? '' : `<div class="task-group-cards">${cardsHtml}</div>`}
+        </div>
+      `;
+    }).join('');
+
+    // 遅延グループの折りたたみ切り替え
+    el.taskListContainer.querySelectorAll('.js-overdue-collapse-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        State.updateSettings({ overdueCollapsed: !state.settings.overdueCollapsed });
+      });
+    });
+
+    // ▼ 追加：挿入したタイムライン枠の中にタイムバーを描画する
+    if (isNext7View) {
+      el.taskListContainer.querySelectorAll('[data-group-timeline]').forEach((timelineEl) => {
+        const targetDay = timelineEl.getAttribute('data-group-timeline');
+        Timeline.renderMiniTimeline(timelineEl, state, {
+          targetDay,
+          getTaskBlockStyle: (task) => {
+            const listNode = task.listId ? State.getNodeById(task.listId) : null;
+            if (listNode) {
+              return State.getColorById(listNode.colorId);
+            }
+            return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
+          },
+          onToggleRange: () => {
+            const nextRange = state.settings.timelineRange === 'extended' ? 'normal' : 'extended';
+            State.updateSettings({ timelineRange: nextRange });
+          },
+          onToggleCollapse: () => {
+            State.updateSettings({ timelineCollapsed: !state.settings.timelineCollapsed });
+          },
+          onSelectTask: (taskId) => {
+            openDetailModal(taskId);
+          },
+          onSelectEmptySlot: (slot) => {
+            openDetailModal(null, slot);
+          }
+        });
+      });
+    }
+
+    // Pagination controls
+    const remaining = allFiltered.length - visibleTasks.length;
+    if (remaining > 0) {
+      const nextStep = Math.min(50, remaining);
+      el.paginationContainer.classList.remove('hidden');
+      el.paginationContainer.innerHTML = `
+        <button type="button" id="btn-show-more" class="btn btn-secondary btn-sm">さらに表示 (+${nextStep}件)</button>
+        <button type="button" id="btn-show-all" class="btn btn-indigo-soft btn-sm">すべて表示 (残り${remaining}件)</button>
+      `;
+      document.getElementById('btn-show-more').addEventListener('click', () => State.showMoreTasks());
+      document.getElementById('btn-show-all').addEventListener('click', () => State.showAllTasks(allFiltered.length));
+    } else {
+      el.paginationContainer.classList.add('hidden');
+      el.paginationContainer.innerHTML = '';
+    }
+  }
+
+function renderTaskCard(task, state, isSimple) {
+        const listNode = task.listId ? State.getNodeById(task.listId) : null;
+        const listColor = listNode ? State.getColorById(listNode.colorId) : null;
+        const prio = PRIORITIES[task.priority] || PRIORITIES.none;
+
+        // 左端アクセントバーの色
+        let accentColor = prio.color;
+        if (state.settings.leftBarColorMode === 'list') {
+            accentColor = listColor ? listColor.border : '#CBD5E1';
+        }
+
+        const overdue = isOverdue(task);
+        const todayStr = getTodayStr();
+        const isToday = task.dueDate === todayStr;
+
+        // 優先度フラグアイコン（優先度なしの場合もグレーで常時表示）
+        const prioFlagHtml = `<span class="title-prio-flag ${prio.badgeClass}" title="優先度:${prio.label}" aria-label="優先度:${prio.label}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+            <line x1="4" y1="22" x2="4" y2="15" stroke="currentColor" stroke-width="2.2"></line>
+          </svg>
+        </span>`;
+
+        // リスト表示（丸ドット＋テキスト）
+        const listBadgeHtml = listNode
+            ? `<span class="meta-badge meta-badge-list" style="color:${listColor.text};"><span class="meta-list-dot" style="background:${listColor.border};"></span>${escapeHtml(listNode.name)}</span>`
+            : `<span class="meta-badge meta-badge-list"><span class="meta-list-dot"></span>INBOX</span>`;
+
+        // 日程・時間表示（所要時間は非表示）
+        let dateBadgeHtml = '';
+        if (task.dueDate || (!task.isAllDay && task.startTime)) {
+            const dateText = task.dueDate ? formatDateLabel(task.dueDate) : '';
+            let timeText = '';
+            if (!task.isAllDay && task.startTime) {
+                timeText = task.endTime ? `${task.startTime}〜${task.endTime}` : task.startTime;
+            }
+            const badgeClass = overdue ? 'meta-badge-overdue' : (isToday ? 'meta-badge-today' : '');
+            dateBadgeHtml = `
+        <span class="meta-badge meta-badge-date ${badgeClass}">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          ${dateText ? `<span>${escapeHtml(dateText)}</span>` : ''}
+          ${timeText ? `<span class="meta-time-range">${escapeHtml(timeText)}</span>` : ''}
+        </span>
+      `;
+        } else {
+            dateBadgeHtml = `
+        <span class="meta-badge meta-badge-date is-unset">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          ${isSimple ? '' : '<span>日付なし</span>'}
+        </span>
+      `;
+        }
+
+        // 繰り返し表示
+        const recurBadgeHtml = task.recurrence && task.recurrence !== 'none'
+            ? `<span class="meta-badge meta-badge-recur" title="${escapeHtml(RECURRENCE_LABELS[task.recurrence] || '')}">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          ${isSimple ? '' : escapeHtml(RECURRENCE_LABELS[task.recurrence] || '')}
+        </span>`
+            : '';
+
+        // 依頼中表示（詳細表示のときだけ、繰り返しの後ろに配置）
+        const waitingBadgeHtml = (!isSimple && task.isWaiting)
+            ? `<span class="meta-badge meta-badge-waiting" title="依頼中" aria-label="依頼中">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <polyline points="17 11 19 13 23 9"></polyline>
+          </svg>
+        </span>`
+            : '';
+
+        const memoHtml = (!isSimple && task.memo)
+            ? `<div class="task-card-memo">${escapeHtml(task.memo)}</div>`
+            : '';
+
+        const cardClasses = [
+            'task-card',
+            isSimple ? 'mode-simple' : 'mode-detailed',
+            task.isWaiting ? 'is-waiting' : '',
+            task.completed ? 'is-completed' : ''
+        ].filter(Boolean).join(' ');
+
+        return `
+      <article class="${cardClasses}" data-task-id="${escapeHtml(task.id)}" tabindex="0">
+        <div class="task-card-accent" style="background:${accentColor};"></div>
+        <button type="button" class="task-check-btn ${task.completed ? 'checked' : ''}" data-action="toggle-complete" data-task-id="${escapeHtml(task.id)}" aria-label="${task.completed ? '未完了に戻す' : '完了にする'}">
+          ${task.completed ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+        </button>
+        <div class="task-card-body">
+          <div class="task-card-top">
+            <div class="task-card-title-row">
+              ${prioFlagHtml}
+              <span class="task-card-title">${escapeHtml(task.title)}</span>
+            </div>
+          </div>
+          ${memoHtml}
+          <div class="task-card-meta">
+            ${listBadgeHtml}
+            ${dateBadgeHtml}
+            ${recurBadgeHtml}
+            ${waitingBadgeHtml}
+          </div>
+        </div>
+      </article>
+    `;
+    }
+
+  function renderFabControls(state) {
+    const isSimple = state.settings.viewMode === 'simple';
+    el.viewModeIconDetailed.classList.toggle('hidden', isSimple);
+    el.viewModeIconSimple.classList.toggle('hidden', !isSimple);
+    el.viewModeLabel.textContent = isSimple ? 'シンプル' : '詳細';
+
+    el.sortGroupPopover.querySelectorAll('[data-group]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-group') === state.settings.groupBy);
+    });
+    el.sortGroupPopover.querySelectorAll('[data-sort]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-sort') === state.settings.sortBy);
+    });
+  }
+
+  /* =========================================================
+     List Dropdown Population (Tree Menu)
+     ========================================================= */
+
+  function renderTreeListMenu(menuEl, selectedListId) {
+    const roots = State.getRootNodes();
+    const items = [];
+
+    items.push(`
+      <button type="button" class="custom-list-option ${!selectedListId ? 'active' : ''}" data-select-list-id="">
+        <span class="color-swatch-dot" style="background:#e2e8f0;border-color:#cbd5e1;"></span>
+        <span class="custom-list-option-label">INBOX（未分類）</span>
+      </button>
+    `);
+
+    roots.forEach((node) => {
+      const color = State.getColorById(node.colorId);
+      if (node.type === 'folder') {
+        const children = State.getChildLists(node.id);
+        if (children.length === 0) return;
+
+        items.push(`
+          <div class="custom-list-folder-header">
+            <span class="folder-icon-badge" style="background:${color.bg};color:${color.text};">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path>
+              </svg>
+            </span>
+            <span>${escapeHtml(node.name)}</span>
+          </div>
+        `);
+
+        children.forEach((child) => {
+          const childColor = State.getColorById(child.colorId);
+          const isActive = selectedListId === child.id;
+          items.push(`
+            <button type="button" class="custom-list-option is-child ${isActive ? 'active' : ''}" data-select-list-id="${escapeHtml(child.id)}">
+              <span class="color-swatch-dot" style="background:${childColor.bg};border-color:${childColor.border};"></span>
+              <span class="custom-list-option-label">${escapeHtml(child.name)}</span>
+            </button>
+          `);
+        });
+      } else {
+        const isActive = selectedListId === node.id;
+        items.push(`
+          <button type="button" class="custom-list-option ${isActive ? 'active' : ''}" data-select-list-id="${escapeHtml(node.id)}">
+            <span class="color-swatch-dot" style="background:${color.bg};border-color:${color.border};"></span>
+            <span class="custom-list-option-label">${escapeHtml(node.name)}</span>
+          </button>
+        `);
+      }
+    });
+
+    menuEl.innerHTML = items.join('');
+  }
+
+  function applyListSelectionUI(inputEl, dotEl, nameEl, menuEl, listId) {
+    const val = listId || '';
+    inputEl.value = val;
+    const listNode = val ? State.getNodeById(val) : null;
+
+    if (listNode) {
+      const color = State.getColorById(listNode.colorId);
+      dotEl.style.background = color.border;
+      nameEl.textContent = listNode.name;
+      nameEl.style.color = color.text;
+    } else {
+      dotEl.style.background = 'var(--text-muted)';
+      nameEl.textContent = 'INBOX（未分類）';
+      nameEl.style.color = 'var(--text-secondary)';
+    }
+
+    if (menuEl) {
+      renderTreeListMenu(menuEl, val);
+    }
+  }
+
+  function closeAllCustomListMenus() {
+    el.quickListMenu?.classList.add('hidden');
+    el.quickListBtn?.setAttribute('aria-expanded', 'false');
+    el.detailListMenu?.classList.add('hidden');
+    el.detailListBtn?.setAttribute('aria-expanded', 'false');
+  }
+
+  function getDefaultContextListAndDate() {
+    const state = State.getState();
+    const { type, id } = state.activeNav;
+    let listId = '';
+    let dueDate = '';
+
+    if (type === 'list') {
+      listId = id;
+    } else if (type === 'folder') {
+      const children = State.getChildLists(id);
+      if (children.length > 0) listId = children[0].id;
+    } else if (type === 'smart') {
+      if (id === 'today') dueDate = getTodayStr();
+      else if (id === 'tomorrow') dueDate = addDays(getTodayStr(), 1);
+    }
+    return { listId, dueDate };
+  }
+
+  /* =========================================================
+     Quick Add Modal
+     ========================================================= */
+
+  function openQuickAddModal(prefill = null, carriedDetails = null) {
+    quickAddCarriedDetails = carriedDetails || null;
+    const defaults = getDefaultContextListAndDate();
+    el.quickTaskTitle.value = prefill?.title || '';
+    const initListId = prefill?.listId !== undefined ? (prefill.listId || '') : defaults.listId;
+    applyListSelectionUI(el.quickTaskList, el.quickListDot, el.quickListName, el.quickListMenu, initListId);
+    closeAllCustomListMenus();
+    el.quickTaskDate.value = prefill?.dueDate !== undefined ? (prefill.dueDate || '') : defaults.dueDate;
+    syncQuickDateChips();
+    el.quickAddModal.classList.remove('hidden');
+    setTimeout(() => el.quickTaskTitle.focus(), 60);
+  }
+
+  function syncQuickDateChips() {
+    const today = getTodayStr();
+    const tomorrow = addDays(today, 1);
+    const val = el.quickTaskDate.value;
+    el.quickTaskDate.parentElement?.classList.toggle('is-empty', !val);
+    el.quickAddModal.querySelectorAll('[data-quick-date]').forEach((btn) => {
+      const mode = btn.getAttribute('data-quick-date');
+      const active = (mode === 'today' && val === today)
+        || (mode === 'tomorrow' && val === tomorrow)
+        || (mode === 'none' && !val);
+      btn.classList.toggle('active', active);
+    });
+  }
+
+  /* =========================================================
+     Detail Add / Edit Modal (with Backdrop Auto-Save)
+     ========================================================= */
+
+  function openDetailModal(taskId = null, prefill = null) {
+    editingTaskId = taskId;
+    detailOriginalSnapshot = null;
+
+    if (taskId) {
+      const task = State.getState().tasks.find((t) => t.id === taskId);
+      if (!task) return;
+
+      el.detailCompleteToggle.classList.remove('hidden');
+      el.detailCompleteToggle.classList.toggle('checked', task.completed);
+      el.detailCompleteToggle.innerHTML = task.completed
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+        : '';
+
+      el.detailDuplicateBtn.classList.remove('hidden');
+      el.detailDeleteBtn.classList.remove('hidden');
+      el.detailAutosaveHint?.classList.add('hidden');
+      el.detailModalFooter.classList.remove('hidden');
+      el.detailToQuickBtn.classList.add('hidden');
+      el.detailSaveBtn.textContent = '保存';
+
+      el.detailTitle.value = task.title;
+      applyListSelectionUI(el.detailList, el.detailListDot, el.detailListName, el.detailListMenu, task.listId || '');
+      closeAllCustomListMenus();
+      // ▼ 変更：リスケジュール画面から日付が引き継がれていればそちらを優先
+      el.detailDueDate.value = prefill?.dueDate !== undefined ? (prefill.dueDate || '') : (task.dueDate || '');
+      el.detailAllDay.checked = Boolean(task.isAllDay);
+      el.detailStartTime.value = task.startTime || '';
+      el.detailEndTime.value = task.endTime || '';
+      setDetailPriority(task.priority || 'none');
+      el.detailRecurrence.value = task.recurrence || 'none';
+      el.detailWaiting.checked = Boolean(task.isWaiting);
+      el.detailMemo.value = task.memo || '';
+
+      syncDetailTimeVisibility();
+      detailDurationMinutes = getDurationMinutes(task.startTime, task.endTime) || 60;
+      // ▼ 変更：引き継いだ日付も「変更あり」として自動保存されるよう元のタスク状態で記憶
+      detailOriginalSnapshot = JSON.stringify({
+        title: task.title.trim(),
+        listId: task.listId || null,
+        dueDate: task.dueDate || null,
+        isAllDay: !task.dueDate || Boolean(task.isAllDay),
+        startTime: (!task.dueDate || task.isAllDay) ? null : (task.startTime || null),
+        endTime: (!task.dueDate || task.isAllDay) ? null : (task.endTime || null),
+        priority: task.priority || 'none',
+        recurrence: task.recurrence || 'none',
+        isWaiting: Boolean(task.isWaiting),
+        memo: task.memo || ''
+      });
+    } else {
+      // ▼ 追加：新規追加時は60分にリセット
+      detailDurationMinutes = 60;
+      const defaults = getDefaultContextListAndDate();
+      el.detailCompleteToggle.classList.add('hidden');
+      el.detailDuplicateBtn.classList.add('hidden');
+      el.detailDeleteBtn.classList.add('hidden');
+      el.detailAutosaveHint?.classList.add('hidden');
+      el.detailModalFooter.classList.remove('hidden');
+      el.detailToQuickBtn.classList.remove('hidden');
+      el.detailSaveBtn.textContent = 'タスクを作成';
+
+      el.detailTitle.value = prefill?.title || '';
+      const initListId = prefill?.listId !== undefined ? prefill.listId : defaults.listId;
+      applyListSelectionUI(el.detailList, el.detailListDot, el.detailListName, el.detailListMenu, initListId);
+      closeAllCustomListMenus();
+      el.detailDueDate.value = prefill?.dueDate !== undefined ? prefill.dueDate : defaults.dueDate;
+      const hasPrefillTime = Boolean(prefill?.startTime);
+      el.detailAllDay.checked = !hasPrefillTime;
+      el.detailStartTime.value = prefill?.startTime || '09:00';
+      el.detailEndTime.value = prefill?.endTime || '10:00';
+      detailDurationMinutes = hasPrefillTime
+        ? (getDurationMinutes(el.detailStartTime.value, el.detailEndTime.value) || 60)
+        : 60;
+      setDetailPriority(prefill?.priority || 'none');
+      el.detailRecurrence.value = prefill?.recurrence || 'none';
+      el.detailWaiting.checked = Boolean(prefill?.isWaiting);
+      el.detailMemo.value = prefill?.memo || '';
+      syncDetailTimeVisibility();
+    }
+
+    el.taskDetailModal.classList.remove('hidden');
+    if (!taskId) {
+      setTimeout(() => el.detailTitle.focus(), 60);
+    }
+  }
+
+  function updateDetailListDisplay() {
+    applyListSelectionUI(el.detailList, el.detailListDot, el.detailListName, el.detailListMenu, el.detailList.value);
+  }
+
+  function setDetailPriority(priority) {
+    const key = PRIORITIES[priority] ? priority : 'none';
+    el.detailPriorityGroup.querySelectorAll('[data-priority]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-priority') === key);
+    });
+
+    el.detailPriorityBtn.dataset.currentPriority = key;
+    el.detailPriorityIcon.setAttribute('fill', key === 'none' ? 'none' : 'currentColor');
+  }
+
+  function getSelectedDetailPriority() {
+    const active = el.detailPriorityGroup.querySelector('.priority-menu-item.active');
+    return active ? active.getAttribute('data-priority') : 'none';
+  }
+
+  function syncDetailTimeVisibility() {
+    const hasDate = Boolean(el.detailDueDate.value);
+    el.detailDueDate.parentElement?.classList.toggle('is-empty', !hasDate);
+    if (!hasDate) {
+      el.detailAllDay.checked = true;
+    }
+    el.detailAllDay.disabled = false;
+
+    const isAllDay = el.detailAllDay.checked;
+    el.detailTimeFields.classList.toggle('is-disabled', isAllDay);
+    el.detailStartTime.disabled = isAllDay;
+    el.detailEndTime.disabled = isAllDay;
+    el.taskDetailModal.querySelectorAll('[data-duration-preset]').forEach((btn) => {
+      btn.disabled = isAllDay;
+    });
+
+    if (!isAllDay) {
+      if (!el.detailStartTime.value) el.detailStartTime.value = '09:00';
+      if (!el.detailEndTime.value) el.detailEndTime.value = '10:00';
+    }
+    updateDurationPreview();
+  }
+
+  function updateDurationPreview() {
+    const dur = getDurationMinutes(el.detailStartTime.value, el.detailEndTime.value);
+    if (!dur) {
+      el.detailDurationText.textContent = '--';
+      return;
+    }
+    const h = Math.floor(dur / 60);
+    const m = dur % 60;
+    if (h > 0 && m === 30) {
+      el.detailDurationText.textContent = `${h}.5h`;
+    } else if (h > 0 && m > 0) {
+      el.detailDurationText.textContent = `${h}h${m}m`;
+    } else if (h > 0) {
+      el.detailDurationText.textContent = `${h}h`;
+    } else {
+      el.detailDurationText.textContent = `${m}m`;
+    }
+  }
+
+  function collectDetailFormPayload() {
+    const hasDate = Boolean(el.detailDueDate.value);
+    const isAllDay = !hasDate || el.detailAllDay.checked;
+    return {
+      title: el.detailTitle.value.trim(),
+      listId: el.detailList.value || null,
+      dueDate: el.detailDueDate.value || null,
+      isAllDay,
+      startTime: isAllDay ? null : (el.detailStartTime.value || null),
+      endTime: isAllDay ? null : (el.detailEndTime.value || null),
+      priority: getSelectedDetailPriority(),
+      recurrence: el.detailRecurrence.value || 'none',
+      isWaiting: el.detailWaiting.checked,
+      memo: el.detailMemo.value
+    };
+  }
+
+  function closeDetailModal({ autoSave = false } = {}) {
+    if (autoSave && editingTaskId) {
+      const payload = collectDetailFormPayload();
+
+      // 終了時刻が開始時刻以前の場合は保存せず通知する
+      if (!payload.isAllDay && payload.startTime && payload.endTime) {
+        if (timeToMinutes(payload.endTime) <= timeToMinutes(payload.startTime)) {
+          showToast('終了時刻が開始時刻以前のため保存しませんでした');
+          editingTaskId = null;
+          detailOriginalSnapshot = null;
+          closeAllCustomListMenus();
+          el.detailPriorityGroup.classList.add('hidden');
+          el.detailPriorityBtn.setAttribute('aria-expanded', 'false');
+          el.taskDetailModal.classList.add('hidden');
+          return;
+        }
+      }
+
+      const currentSnap = JSON.stringify(payload);
+      if (currentSnap !== detailOriginalSnapshot && payload.title) {
+        const targetId = editingTaskId;
+        State.updateTask(targetId, payload);
+        showToast('変更内容を自動保存しました');
+        setTimeout(() => scrollToAndHighlightTask(targetId, { scroll: false }), 50);
+      }
+    }
+    editingTaskId = null;
+    detailOriginalSnapshot = null;
+    closeAllCustomListMenus();
+    el.detailPriorityGroup.classList.add('hidden');
+    el.detailPriorityBtn.setAttribute('aria-expanded', 'false');
+    el.taskDetailModal.classList.add('hidden');
+  }
+
+  /* =========================================================
+     Folder / List Editor Modal
+     ========================================================= */
+
+  function openNodeEditorModal(nodeId = null) {
+    editingNodeId = nodeId;
+    const node = nodeId ? State.getNodeById(nodeId) : null;
+
+    el.nodeEditorTitle.textContent = node ? 'フォルダ・リストの編集' : 'フォルダ・リストの新規作成';
+    el.nodeDeleteBtn.classList.toggle('hidden', !node);
+    el.nodeOrderGroup.classList.toggle('hidden', !node);
+
+    const type = node ? node.type : 'list';
+    setNodeType(type);
+    el.nodeNameInput.value = node ? node.name : '';
+
+    populateParentFolderOptions(node ? node.id : null, node ? node.parentId : null);
+    renderPastelColorPicker(node ? node.colorId : PASTEL_COLORS[0].id);
+    renderNodeOrderPreview();
+
+    el.nodeEditorModal.classList.remove('hidden');
+    setTimeout(() => el.nodeNameInput.focus(), 60);
+  }
+
+  function renderNodeOrderPreview() {
+    if (!editingNodeId || !el.nodeOrderPreview) return;
+    const node = State.getNodeById(editingNodeId);
+    if (!node) return;
+
+    const parentId = node.parentId || null;
+    const parentFolder = parentId ? State.getNodeById(parentId) : null;
+    const siblings = parentId ? State.getChildLists(parentId) : State.getRootNodes();
+    const currentIdx = siblings.findIndex((n) => n.id === editingNodeId);
+
+    el.nodeMoveUpBtn.disabled = currentIdx <= 0;
+    el.nodeMoveDownBtn.disabled = currentIdx === -1 || currentIdx >= siblings.length - 1;
+
+    let headerHtml = '<div class="order-preview-context">トップ階層</div>';
+    if (parentFolder) {
+      const pColor = State.getColorById(parentFolder.colorId);
+      headerHtml = `
+        <div class="order-preview-context is-folder">
+          <span class="folder-icon-badge" style="background:${pColor.bg};color:${pColor.text};">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path>
+            </svg>
+          </span>
+          <span>${escapeHtml(parentFolder.name)}</span>
+        </div>
+      `;
+    }
+
+    const itemsHtml = siblings.map((item, idx) => {
+      const isCurrent = item.id === editingNodeId;
+      const color = State.getColorById(item.colorId);
+      const displayName = isCurrent ? (el.nodeNameInput.value.trim() || item.name) : item.name;
+      const iconHtml = item.type === 'folder'
+        ? `<span class="folder-icon-badge" style="background:${color.bg};color:${color.text};">
+             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+               <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path>
+             </svg>
+           </span>`
+        : `<span class="color-swatch-dot" style="background:${color.bg};border-color:${color.border};"></span>`;
+
+      return `
+        <div class="order-preview-item ${parentFolder ? 'is-child' : ''} ${isCurrent ? 'is-current' : ''}">
+          <span class="order-preview-num">${idx + 1}</span>
+          ${iconHtml}
+          <span class="order-preview-name">${escapeHtml(displayName)}</span>
+          ${isCurrent ? '<span class="order-preview-badge">編集中</span>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    el.nodeOrderPreview.innerHTML = `${headerHtml}<div class="order-preview-list">${itemsHtml}</div>`;
+  }
+
+  function setNodeType(type) {
+    el.nodeTypeGroup.querySelectorAll('[data-node-type]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-node-type') === type);
+    });
+    el.nodeParentGroup.classList.toggle('hidden', type === 'folder');
+  }
+
+  function getSelectedNodeType() {
+    const active = el.nodeTypeGroup.querySelector('.seg-btn.active');
+    return active ? active.getAttribute('data-node-type') : 'list';
+  }
+
+  function populateParentFolderOptions(excludeId, selectedParentId) {
+    const folders = State.getFolders().filter((f) => f.id !== excludeId);
+    const opts = [`<option value="">なし（トップ階層に配置）</option>`];
+    folders.forEach((f) => {
+      opts.push(`<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`);
+    });
+    el.nodeParentSelect.innerHTML = opts.join('');
+    el.nodeParentSelect.value = selectedParentId || '';
+  }
+
+  function renderPastelColorPicker(selectedColorId) {
+    el.pastelColorPicker.innerHTML = PASTEL_COLORS.map((c) => `
+      <button
+        type="button"
+        class="pastel-swatch ${c.id === selectedColorId ? 'active' : ''}"
+        data-color-id="${c.id}"
+        style="background:${c.bg};border-color:${c.id === selectedColorId ? 'var(--indigo)' : c.border};"
+        title="${escapeHtml(c.name)}"
+        aria-label="${escapeHtml(c.name)}"
+      ></button>
+    `).join('');
+  }
+
+  function getSelectedPastelColorId() {
+    const active = el.pastelColorPicker.querySelector('.pastel-swatch.active');
+    return active ? active.getAttribute('data-color-id') : PASTEL_COLORS[0].id;
+  }
+
+  /* =========================================================
+     Settings & Data Management Modal
+     ========================================================= */
+
+  function openSettingsModal() {
+    pendingRestorePreview = null;
+    el.restorePreviewPanel.classList.add('hidden');
+    el.restoreJsonInput.value = '';
+    renderSettingsModalContent(State.getState());
+    el.settingsModal.classList.remove('hidden');
+  }
+
+  function renderSettingsModalContent(state) {
+    el.settingShowCompleted.checked = Boolean(state.settings.showCompletedInLists);
+
+    el.settingAccentMode.querySelectorAll('[data-accent-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-accent-mode') === state.settings.leftBarColorMode);
+    });
+
+    el.settingTimelineRange.querySelectorAll('[data-timeline-range]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-timeline-range') === state.settings.timelineRange);
+    });
+
+    // Old completed tasks
+    const oldCompleted = State.getOldCompletedTasks(30);
+    el.cleanupEligibleInfo.textContent = `対象: ${oldCompleted.length}件`;
+    el.cleanupOldCompletedBtn.disabled = oldCompleted.length === 0;
+
+    // Backup date
+    if (state.backupMeta?.lastBackupAt) {
+      const dt = new Date(state.backupMeta.lastBackupAt);
+      el.lastBackupDateText.textContent = dt.toLocaleString('ja-JP');
+    } else {
+      el.lastBackupDateText.textContent = '未実施';
+    }
+
+    // Storage stats
+    const stats = Storage.getStorageStats(state);
+    el.storageUsedText.textContent = formatBytes(stats.usedBytes);
+    el.storageTasksText.textContent = `${stats.taskCount}件 (完了${stats.completedCount})`;
+    el.storagePercentText.textContent = `${stats.percent}%`;
+    el.storageBarFill.style.width = `${Math.max(stats.percent, 2)}%`;
+    el.storageBarFill.className = `storage-bar-fill ${stats.warningLevel === 'ok' ? '' : stats.warningLevel}`;
+
+    if (stats.warningLevel === 'danger') {
+      el.storageWarningBox.className = 'storage-warning-box danger';
+      el.storageWarningBox.textContent = '保存容量が上限に近づいています。JSONバックアップのうえ、古い完了タスクを削除してください。';
+      el.storageWarningBox.classList.remove('hidden');
+    } else if (stats.warningLevel === 'warn') {
+      el.storageWarningBox.className = 'storage-warning-box';
+      el.storageWarningBox.textContent = '保存容量の使用率が高くなっています。定期的な完了タスクの整理をおすすめします。';
+      el.storageWarningBox.classList.remove('hidden');
+    } else {
+      el.storageWarningBox.classList.add('hidden');
+    }
+  }
+
+  /* =========================================================
+     Event Binding
+     ========================================================= */
+
+  function bindEvents() {
+    // Sidebar controls
+    el.sidebarOpenBtn.addEventListener('click', openSidebar);
+    el.bottomSidebarOpenBtn?.addEventListener('click', openSidebar);
+    el.sidebarCloseBtn.addEventListener('click', closeSidebar);
+    el.sidebarBackdrop.addEventListener('click', closeSidebar);
+
+    // Search
+    el.searchInput.addEventListener('input', (e) => {
+      State.setSearchQuery(e.target.value);
+    });
+    el.searchClearBtn.addEventListener('click', () => {
+      el.searchInput.value = '';
+      State.setSearchQuery('');
+      el.searchInput.focus();
+    });
+
+    // Sidebar Smart Views click delegation
+    el.smartViewsList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-nav-type="smart"]');
+      if (!btn) return;
+      State.setActiveNav('smart', btn.getAttribute('data-nav-id'));
+      closeSidebar();
+    });
+
+    // Hierarchy Tree click delegation
+    el.hierarchyTree.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('[data-toggle-folder]');
+      if (toggleBtn) {
+        State.toggleFolderExpanded(toggleBtn.getAttribute('data-toggle-folder'));
+        return;
+      }
+
+      const editBtn = e.target.closest('[data-edit-node]');
+      if (editBtn) {
+        openNodeEditorModal(editBtn.getAttribute('data-edit-node'));
+        return;
+      }
+
+      const selectBtn = e.target.closest('[data-nav-type]');
+      if (selectBtn) {
+        State.setActiveNav(selectBtn.getAttribute('data-nav-type'), selectBtn.getAttribute('data-nav-id'));
+        closeSidebar();
+      }
+    });
+
+    el.addFolderListBtn.addEventListener('click', () => openNodeEditorModal(null));
+    el.openSettingsBtn.addEventListener('click', () => {
+      closeSidebar();
+      openSettingsModal();
+    });
+
+    // Header & Banner
+    el.headerDetailAddBtn.addEventListener('click', () => openDetailModal(null));
+    el.bannerBackupNowBtn.addEventListener('click', () => {
+      State.performBackupExport();
+      showToast('JSONバックアップを保存しました');
+    });
+    el.bannerBackupDismissBtn.addEventListener('click', () => {
+      State.dismissBackupBannerToday();
+    });
+
+    // Task List delegation
+    el.taskListContainer.addEventListener('click', (e) => {
+      const checkBtn = e.target.closest('[data-action="toggle-complete"]');
+      if (checkBtn) {
+        e.stopPropagation();
+        const taskId = checkBtn.getAttribute('data-task-id');
+        const res = State.toggleTaskCompletion(taskId);
+        if (res) {
+          const msg = res.completed
+            ? (res.generatedNextTask ? 'タスクを完了し、次回分を作成しました' : 'タスクを完了しました')
+            : 'タスクを未完了に戻しました';
+          showToast(msg, {
+            undoAction: () => {
+              State.undoLastCompletion();
+              showToast('操作を取り消しました');
+            }
+          });
+        }
+        return;
+      }
+
+      const card = e.target.closest('[data-task-id]');
+      if (card) {
+        openDetailModal(card.getAttribute('data-task-id'));
+      }
+    });
+
+    // Bottom-right FAB Dock
+    el.fabAddBtn.addEventListener('click', () => openQuickAddModal());
+    el.toggleViewModeBtn.addEventListener('click', () => {
+      const cur = State.getState().settings.viewMode;
+      State.updateSettings({ viewMode: cur === 'simple' ? 'detailed' : 'simple' });
+    });
+
+    el.toggleSortGroupBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      el.sortGroupPopover.classList.toggle('hidden');
+    });
+
+    el.sortGroupPopover.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const groupBtn = e.target.closest('[data-group]');
+      if (groupBtn) {
+        State.updateSettings({ groupBy: groupBtn.getAttribute('data-group') });
+        return;
+      }
+      const sortBtn = e.target.closest('[data-sort]');
+      if (sortBtn) {
+        State.updateSettings({ sortBy: sortBtn.getAttribute('data-sort') });
+        el.sortGroupPopover.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!el.sortGroupPopover.classList.contains('hidden')
+          && !el.sortGroupPopover.contains(e.target)
+          && !el.toggleSortGroupBtn.contains(e.target)) {
+        el.sortGroupPopover.classList.add('hidden');
+      }
+    });
+
+    // Quick Add Modal Events
+    el.quickTaskDate.addEventListener('change', syncQuickDateChips);
+    el.quickAddModal.querySelectorAll('[data-quick-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-quick-date');
+        const today = getTodayStr();
+        if (mode === 'today') el.quickTaskDate.value = today;
+        else if (mode === 'tomorrow') el.quickTaskDate.value = addDays(today, 1);
+        else el.quickTaskDate.value = '';
+        syncQuickDateChips();
+      });
+    });
+
+    el.quickAddToDetailBtn.addEventListener('click', () => {
+      const prefill = {
+        ...(quickAddCarriedDetails || {}),
+        title: el.quickTaskTitle.value,
+        listId: el.quickTaskList.value,
+        dueDate: el.quickTaskDate.value
+      };
+      quickAddCarriedDetails = null;
+      el.quickAddModal.classList.add('hidden');
+      openDetailModal(null, prefill);
+    });
+
+    el.detailToQuickBtn.addEventListener('click', () => {
+      const payload = collectDetailFormPayload();
+      closeDetailModal({ autoSave: false });
+      openQuickAddModal(payload, payload);
+    });
+
+    el.quickAddForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = el.quickTaskTitle.value.trim();
+      if (!title) return;
+      const base = quickAddCarriedDetails || {};
+      const hasDate = Boolean(el.quickTaskDate.value);
+      const isAllDay = hasDate && base.isAllDay === false ? false : true;
+      const created = State.createTask({
+        ...base,
+        title,
+        listId: el.quickTaskList.value || null,
+        dueDate: el.quickTaskDate.value || null,
+        isAllDay,
+        startTime: isAllDay ? null : (base.startTime || null),
+        endTime: isAllDay ? null : (base.endTime || null)
+      });
+      quickAddCarriedDetails = null;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      el.quickAddModal.classList.add('hidden');
+      showToast('タスクを追加しました');
+      if (created) scrollToAndHighlightTask(created.id, { scroll: false });
+    });
+
+   // Detail Modal Events
+    el.detailAllDay.addEventListener('change', () => {
+      if (!el.detailAllDay.checked && !el.detailDueDate.value) {
+        el.detailDueDate.value = getTodayStr();
+      }
+      syncDetailTimeVisibility();
+    });
+    el.detailDueDate.addEventListener('change', syncDetailTimeVisibility);
+
+    // 終日状態で時間エリアをタップしたら、自動で終日を解除して入力可能にする（日付が空なら今日を入れる）
+    el.detailTimeFields.addEventListener('click', () => {
+      if (el.detailAllDay.checked) {
+        if (!el.detailDueDate.value) {
+          el.detailDueDate.value = getTodayStr();
+        }
+        el.detailAllDay.checked = false;
+        syncDetailTimeVisibility();
+      }
+    });
+
+    el.detailStartTime.addEventListener('change', () => {
+      const startMin = timeToMinutes(el.detailStartTime.value);
+      if (startMin !== null && el.detailEndTime.value) {
+        el.detailEndTime.value = minutesToTime(Math.min(1439, startMin + detailDurationMinutes));
+      }
+      updateDurationPreview();
+    });
+
+    el.detailEndTime.addEventListener('change', () => {
+      const startMin = timeToMinutes(el.detailStartTime.value);
+      const endMin = timeToMinutes(el.detailEndTime.value);
+
+      // 終了時刻が開始時刻以前になっていたら、開始時刻＋所要時間に自動補正する
+      if (startMin !== null && endMin !== null && endMin <= startMin) {
+        const correctedMin = Math.min(1439, startMin + (detailDurationMinutes || 60));
+        el.detailEndTime.value = minutesToTime(correctedMin);
+        showToast('終了時刻は開始時刻より後に設定してください（自動調整しました）');
+      } else {
+        const dur = getDurationMinutes(el.detailStartTime.value, el.detailEndTime.value);
+        if (dur) detailDurationMinutes = dur;
+      }
+      updateDurationPreview();
+    });
+    el.detailClearDateBtn.addEventListener('click', () => {
+      el.detailDueDate.value = '';
+      syncDetailTimeVisibility();
+    });
+
+    // クイック追加：リスト選択メニューの開閉と選択
+    el.quickListBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = el.quickListMenu.classList.contains('hidden');
+      closeAllCustomListMenus();
+      if (willOpen) {
+        el.quickListMenu.classList.remove('hidden');
+        el.quickListBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    el.quickListMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opt = e.target.closest('[data-select-list-id]');
+      if (!opt) return;
+      applyListSelectionUI(el.quickTaskList, el.quickListDot, el.quickListName, el.quickListMenu, opt.getAttribute('data-select-list-id'));
+      closeAllCustomListMenus();
+    });
+
+    // 詳細画面：リスト選択メニューの開閉と選択
+    el.detailListBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = el.detailListMenu.classList.contains('hidden');
+      closeAllCustomListMenus();
+      el.detailPriorityGroup.classList.add('hidden');
+      if (willOpen) {
+        el.detailListMenu.classList.remove('hidden');
+        el.detailListBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    el.detailListMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opt = e.target.closest('[data-select-list-id]');
+      if (!opt) return;
+      applyListSelectionUI(el.detailList, el.detailListDot, el.detailListName, el.detailListMenu, opt.getAttribute('data-select-list-id'));
+      closeAllCustomListMenus();
+    });
+
+    // メニュー外タップで閉じる
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.custom-list-select-wrap')) {
+        closeAllCustomListMenus();
+      }
+    });
+
+    el.detailPriorityBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = el.detailPriorityGroup.classList.toggle('hidden');
+      el.detailPriorityBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    el.detailPriorityGroup.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest('[data-priority]');
+      if (btn) {
+        setDetailPriority(btn.getAttribute('data-priority'));
+        el.detailPriorityGroup.classList.add('hidden');
+        el.detailPriorityBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    el.taskDetailModal.addEventListener('click', (e) => {
+      if (!el.detailPriorityGroup.classList.contains('hidden')
+          && !el.detailPriorityGroup.contains(e.target)
+          && !el.detailPriorityBtn.contains(e.target)) {
+        el.detailPriorityGroup.classList.add('hidden');
+        el.detailPriorityBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    el.taskDetailModal.querySelectorAll('[data-duration-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.getAttribute('data-duration-preset'));
+        detailDurationMinutes = mins; // ▼ 追加
+        const startMin = timeToMinutes(el.detailStartTime.value || '09:00') ?? 540;
+        if (!el.detailStartTime.value) el.detailStartTime.value = '09:00';
+        el.detailEndTime.value = minutesToTime(Math.min(1439, startMin + mins));
+        updateDurationPreview();
+      });
+    });
+
+    el.detailCompleteToggle.addEventListener('click', () => {
+      if (!editingTaskId) return;
+      const res = State.toggleTaskCompletion(editingTaskId);
+      if (res) {
+        el.detailCompleteToggle.classList.toggle('checked', res.completed);
+        el.detailCompleteToggle.innerHTML = res.completed
+          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+          : '';
+        // Update snapshot so backdrop close won't overwrite completion state
+        const payload = collectDetailFormPayload();
+        detailOriginalSnapshot = JSON.stringify(payload);
+        showToast(res.completed ? 'タスクを完了しました' : 'タスクを未完了に戻しました');
+      }
+    });
+
+    el.detailDuplicateBtn.addEventListener('click', () => {
+      if (!editingTaskId) return;
+      const duplicated = State.duplicateTask(editingTaskId);
+      if (duplicated) {
+        closeDetailModal({ autoSave: false });
+        showToast('タスクを複製しました');
+        scrollToAndHighlightTask(duplicated.id, { scroll: false });
+      }
+    });
+
+    el.detailDeleteBtn.addEventListener('click', () => {
+      if (!editingTaskId) return;
+      const taskIdToDelete = editingTaskId;
+      const title = el.detailTitle.value.trim() || 'このタスク';
+      openConfirm('タスクの削除', `「${title}」を削除しますか？\nこの操作は取り消せません。`, '削除する', () => {
+        State.deleteTask(taskIdToDelete);
+        closeDetailModal({ autoSave: false });
+        showToast('タスクを削除しました');
+      });
+    });
+
+    el.taskDetailForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const payload = collectDetailFormPayload();
+      if (!payload.title) return;
+
+      // ▼ 追加：終了時刻が開始時刻以前になっていたら保存せず通知する
+      if (!payload.isAllDay && payload.startTime && payload.endTime) {
+        if (timeToMinutes(payload.endTime) <= timeToMinutes(payload.startTime)) {
+          showToast('終了時刻は開始時刻より後に設定してください');
+          return;
+        }
+      }
+
+      if (editingTaskId) {
+        const targetId = editingTaskId;
+        State.updateTask(targetId, payload);
+        closeDetailModal({ autoSave: false });
+        showToast('タスクを更新しました');
+        scrollToAndHighlightTask(targetId, { scroll: false });
+      } else {
+        const created = State.createTask(payload);
+        closeDetailModal({ autoSave: false });
+        showToast('タスクを追加しました');
+        if (created) scrollToAndHighlightTask(created.id, { scroll: false });
+      }
+    });
+
+    // Backdrop click handling for all modals (with Auto-Save for Task Detail Edit!)
+    el.taskDetailModal.addEventListener('click', (e) => {
+      if (e.target === el.taskDetailModal) {
+        closeDetailModal({ autoSave: Boolean(editingTaskId) });
+      }
+    });
+
+[el.quickAddModal, el.nodeEditorModal, el.settingsModal].forEach((overlay) => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          overlay.classList.add('hidden');
+          if (overlay === el.quickAddModal) quickAddCarriedDetails = null;
+        }
+      });
+    });
+
+    el.confirmModal.addEventListener('click', (e) => {
+      if (e.target === el.confirmModal) closeConfirm();
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-close-modal');
+        if (targetId === 'task-detail-modal') {
+          closeDetailModal({ autoSave: false });
+        } else {
+          if (targetId === 'quick-add-modal') quickAddCarriedDetails = null;
+          document.getElementById(targetId)?.classList.add('hidden');
+        }
+      });
+    });
+
+    // Folder / List Editor Modal Events
+    el.nodeTypeGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-node-type]');
+      if (btn) setNodeType(btn.getAttribute('data-node-type'));
+    });
+
+    el.pastelColorPicker.addEventListener('click', (e) => {
+      const swatch = e.target.closest('[data-color-id]');
+      if (!swatch) return;
+      renderPastelColorPicker(swatch.getAttribute('data-color-id'));
+    });
+
+    el.nodeNameInput.addEventListener('input', () => {
+      if (editingNodeId) renderNodeOrderPreview();
+    });
+
+    el.nodeMoveUpBtn.addEventListener('click', () => {
+      if (editingNodeId && State.moveNodeOrder(editingNodeId, 'up')) {
+        renderNodeOrderPreview();
+        showToast('表示順を上に移動しました');
+      }
+    });
+
+    el.nodeMoveDownBtn.addEventListener('click', () => {
+      if (editingNodeId && State.moveNodeOrder(editingNodeId, 'down')) {
+        renderNodeOrderPreview();
+        showToast('表示順を下に移動しました');
+      }
+    });
+
+    el.nodeDeleteBtn.addEventListener('click', () => {
+      if (!editingNodeId) return;
+      const node = State.getNodeById(editingNodeId);
+      if (!node) return;
+      const note = node.type === 'folder'
+        ? '配下のリストはトップ階層へ移動します。'
+        : 'このリスト内のタスクはINBOXへ移動します。';
+      openConfirm('削除の確認', `「${node.name}」を削除しますか？\n${note}`, '削除する', () => {
+        State.deleteNode(editingNodeId);
+        el.nodeEditorModal.classList.add('hidden');
+        showToast(`「${node.name}」を削除しました`);
+      });
+    });
+
+    el.nodeEditorForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = el.nodeNameInput.value.trim();
+      if (!name) return;
+      const payload = {
+        type: getSelectedNodeType(),
+        name,
+        parentId: el.nodeParentSelect.value || null,
+        colorId: getSelectedPastelColorId()
+      };
+
+      if (editingNodeId) {
+        State.updateNode(editingNodeId, payload);
+        showToast(`「${name}」を更新しました`);
+      } else {
+        State.createNode(payload);
+        showToast(`「${name}」を作成しました`);
+      }
+      el.nodeEditorModal.classList.add('hidden');
+    });
+
+    // Settings Modal Events
+    el.settingShowCompleted.addEventListener('change', (e) => {
+      State.updateSettings({ showCompletedInLists: e.target.checked });
+    });
+
+    el.settingAccentMode.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-accent-mode]');
+      if (btn) State.updateSettings({ leftBarColorMode: btn.getAttribute('data-accent-mode') });
+    });
+
+    el.settingTimelineRange.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-timeline-range]');
+      if (btn) State.updateSettings({ timelineRange: btn.getAttribute('data-timeline-range') });
+    });
+
+    el.cleanupOldCompletedBtn.addEventListener('click', () => {
+      const count = State.getOldCompletedTasks(30).length;
+      if (count === 0) return;
+      openConfirm(
+        '完了タスクの一括削除',
+        `30日以上前に完了した ${count}件のタスクを完全に削除しますか？\nこの操作は取り消せません。`,
+        '一括削除する',
+        () => {
+          const deleted = State.purgeOldCompletedTasks(30);
+          showToast(`${deleted}件の完了タスクを削除しました`);
+        }
+      );
+    });
+
+    el.exportJsonBtn.addEventListener('click', () => {
+      State.performBackupExport();
+      showToast('JSONバックアップを書き出しました');
+    });
+
+    el.restoreJsonInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const preview = Storage.parseBackupJson(String(reader.result || ''), file.name);
+          pendingRestorePreview = preview;
+          el.restoreMetaFilename.textContent = preview.fileName;
+          el.restoreMetaDate.textContent = preview.exportedAt
+            ? new Date(preview.exportedAt).toLocaleString('ja-JP')
+            : '不明';
+          el.restoreMetaTasks.textContent = `${preview.taskCount}件`;
+          el.restoreMetaLists.textContent = `${preview.listCount}件`;
+          el.restorePreviewPanel.classList.remove('hidden');
+        } catch (err) {
+          showToast(err.message || 'ファイルの読み込みに失敗しました');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    el.restoreCancelBtn.addEventListener('click', () => {
+      pendingRestorePreview = null;
+      el.restorePreviewPanel.classList.add('hidden');
+      el.restoreJsonInput.value = '';
+    });
+
+    el.restoreConfirmBtn.addEventListener('click', () => {
+      if (!pendingRestorePreview) return;
+      State.restoreFromBackup(pendingRestorePreview.data);
+      pendingRestorePreview = null;
+      el.restorePreviewPanel.classList.add('hidden');
+      el.restoreJsonInput.value = '';
+      el.settingsModal.classList.add('hidden');
+      showToast('バックアップからデータを復元しました');
+    });
+
+    // Confirm Modal Events
+    el.confirmCancelBtn.addEventListener('click', closeConfirm);
+    el.confirmOkBtn.addEventListener('click', () => {
+      const cb = confirmCallback;
+      closeConfirm();
+      if (cb) cb();
+    });
+
+    // Escape key closes topmost modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!el.confirmModal.classList.contains('hidden')) {
+        closeConfirm();
+      } else if (!el.taskDetailModal.classList.contains('hidden')) {
+        closeDetailModal({ autoSave: Boolean(editingTaskId) });
+      } else if (!el.quickAddModal.classList.contains('hidden')) {
+        el.quickAddModal.classList.add('hidden');
+        quickAddCarriedDetails = null;
+      } else if (!el.nodeEditorModal.classList.contains('hidden')) {
+        el.nodeEditorModal.classList.add('hidden');
+      } else if (!el.settingsModal.classList.contains('hidden')) {
+        el.settingsModal.classList.add('hidden');
+      } else if (!el.sortGroupPopover.classList.contains('hidden')) {
+        el.sortGroupPopover.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('focusout', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        resetViewportScroll();
+      }
+    });
+  }
+  
+  /* =========================================================
+     Bootstrap
+     ========================================================= */
+
+  function init() {
+    cacheElements();
+    bindEvents();
+    setupSwipeGestures();
+    State.subscribe(renderAll);
+    renderAll();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})(window);
