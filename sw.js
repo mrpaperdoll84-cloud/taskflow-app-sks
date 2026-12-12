@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskflow-cache-v5';
+const CACHE_NAME = 'taskflow-cache-v7';
 
 // オフラインでも動かせるように保存しておくファイル一覧
 const ASSETS_TO_CACHE = [
