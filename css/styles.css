@@ -644,7 +644,7 @@ button:disabled {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
 }
 
 .timeline-title-wrap {
@@ -704,14 +704,10 @@ button:disabled {
 
 .timeline-canvas {
   position: relative;
-  width: 100%;
-  min-width: 100%;
-  padding-top: 20px;
+  width: 219%;
+  min-width: 219%;
+  padding-top: 10px;
   user-select: none;
-}
-
-.timeline-canvas.is-extended {
-  min-width: 680px;
 }
 
 .group-timeline-section {
@@ -1335,6 +1331,11 @@ button:disabled {
   align-items: flex-end;
   gap: 10px;
 }
+
+.fab-popover {
+    align-self: flex-start;
+    transform-origin: bottom left;
+  }
 
 .fab-row {
   display: flex;
@@ -3689,4 +3690,73 @@ button:disabled {
 
 .date-input-wrap.is-empty:not(:focus-within) .date-placeholder-label {
   display: inline-block;
+}
+
+/* =========================================================
+   モーダル上部バーの下スライドで閉じるアニメーション
+   ========================================================= */
+.modal-sheet .sheet-handle,
+.modal-sheet .modal-header {
+  touch-action: pan-x;
+}
+
+.modal-overlay.is-closing {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.modal-overlay.is-closing .modal-sheet {
+  transform: translateY(60px) !important;
+  opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease !important;
+}
+
+/* =========================================================
+   時間指定タスクと終日タスクの境界線 ＆ 時間表記のBold化
+   ========================================================= */
+.task-time-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 14px;
+  height: auto;
+  border: none;
+}
+
+.task-time-divider span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(79, 70, 229, 0.55);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.task-time-divider::after {
+  content: "";
+  flex: 1;
+  height: 0;
+  border-top: 1.5px dotted rgba(79, 70, 229, 0.35);
+}
+
+.task-card .meta-time-range {
+  font-weight: 800;
+  color: #2563eb;
+}
+
+/* ヘッダーのタスクカード表示切り替えアイコンボタン */
+.header-cards-toggle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.header-cards-toggle-btn.is-active {
+  background: var(--indigo-soft);
+  border-color: #c7d2fe;
+  color: var(--indigo);
 }
