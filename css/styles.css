@@ -4152,3 +4152,52 @@ button:disabled {
   color: var(--text-secondary);
   font-weight: 600;
 }
+
+/* =========================================================
+   非表示リストを示す目の斜線アイコン
+   ========================================================= */
+.hidden-list-eye-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  margin-left: 3px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+/* =========================================================
+   タスク名からの日付サジェストバー
+   ========================================================= */
+.date-suggest-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 10px;
+}
+
+.date-suggest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-full);
+  background: var(--indigo-soft);
+  border: 1px solid #c7d2fe;
+  color: var(--indigo-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  animation: popIn 0.14s ease;
+}
+
+.date-suggest-chip:hover {
+  background: #e0e7ff;
+  border-color: var(--indigo);
+}
+
+.date-suggest-chip svg {
+  flex-shrink: 0;
+}
