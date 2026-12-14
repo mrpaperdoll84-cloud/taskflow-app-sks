@@ -70,10 +70,6 @@
     el.paginationContainer = document.getElementById('pagination-container');
 
     el.fabAddBtn = document.getElementById('fab-add-btn');
-    el.toggleViewModeBtn = document.getElementById('toggle-view-mode-btn');
-    el.viewModeIconDetailed = document.getElementById('view-mode-icon-detailed');
-    el.viewModeIconSimple = document.getElementById('view-mode-icon-simple');
-    el.viewModeLabel = document.getElementById('view-mode-label');
     el.toggleSortGroupBtn = document.getElementById('toggle-sort-group-btn');
     el.sortGroupPopover = document.getElementById('sort-group-popover');
     el.toggleHideWeekends = document.getElementById('toggle-hide-weekends');
@@ -838,20 +834,21 @@ function renderTaskCard(task, state, isSimple) {
     }
 
   function renderFabControls(state) {
-    const isSimple = state.settings.viewMode === 'simple';
-    el.viewModeIconDetailed.classList.toggle('hidden', isSimple);
-    el.viewModeIconSimple.classList.toggle('hidden', !isSimple);
-    el.viewModeLabel.textContent = isSimple ? 'シンプル' : '詳細';
-
     el.sortGroupPopover.querySelectorAll('[data-group]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-group') === state.settings.groupBy);
     });
     el.sortGroupPopover.querySelectorAll('[data-sort]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-sort') === state.settings.sortBy);
     });
+    el.sortGroupPopover.querySelectorAll('[data-view-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-view-mode') === (state.settings.viewMode || 'detailed'));
+    });
     el.sortGroupPopover.querySelectorAll('[data-list-style]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-list-style') === (state.settings.listStyle || 'card'));
     });
+    if (el.settingShowCompleted) {
+      el.settingShowCompleted.checked = Boolean(state.settings.showCompletedInLists);
+    }
     if (el.toggleHideWeekends) {
       el.toggleHideWeekends.checked = Boolean(state.settings.hideWeekends);
     }
@@ -1766,10 +1763,6 @@ function renderTaskCard(task, state, isSimple) {
 
     // Bottom-right FAB Dock
     el.fabAddBtn.addEventListener('click', () => openQuickAddModal());
-    el.toggleViewModeBtn.addEventListener('click', () => {
-      const cur = State.getState().settings.viewMode;
-      State.updateSettings({ viewMode: cur === 'simple' ? 'detailed' : 'simple' });
-    });
 
     el.toggleSortGroupBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1786,6 +1779,11 @@ function renderTaskCard(task, state, isSimple) {
       const sortBtn = e.target.closest('[data-sort]');
       if (sortBtn) {
         State.updateSettings({ sortBy: sortBtn.getAttribute('data-sort') });
+        return;
+      }
+      const viewModeBtn = e.target.closest('[data-view-mode]');
+      if (viewModeBtn) {
+        State.updateSettings({ viewMode: viewModeBtn.getAttribute('data-view-mode') });
         return;
       }
       const styleBtn = e.target.closest('[data-list-style]');

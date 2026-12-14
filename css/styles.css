@@ -4201,3 +4201,101 @@ button:disabled {
 .date-suggest-chip svg {
   flex-shrink: 0;
 }
+
+/* =========================================================
+   表示設定ポップオーバー：横並びトグルチップ
+   ========================================================= */
+.popover-toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.popover-toggle-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.popover-toggle-pill input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.popover-toggle-pill:has(input:checked) {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo-text);
+  font-weight: 700;
+}
+
+/* =========================================================
+   表示設定ポップオーバー：アイコン1行化・並び替えアイコン調整
+   ========================================================= */
+.chip-grid.popover-group-icons {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.chip-grid.popover-group-icons .choice-chip {
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popover-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.popover-sort-label svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   完了タスク・土日表示のセグメント2択スタイル
+   ========================================================= */
+.seg-checkbox-pair {
+  cursor: pointer;
+  user-select: none;
+}
+
+.seg-checkbox-pair .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* チェックONで「表示」、OFFで「非表示」になる項目（完了タスク） */
+.seg-show-when-checked:has(input:checked) .seg-opt-on,
+.seg-show-when-checked:not(:has(input:checked)) .seg-opt-off {
+  background: var(--surface, #ffffff);
+  color: var(--indigo-text, #4f46e5);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  font-weight: 700;
+}
+
+/* チェックOFFで「表示」、ONで「非表示」になる項目（土日表示） */
+.seg-hide-when-checked:not(:has(input:checked)) .seg-opt-off,
+.seg-hide-when-checked:has(input:checked) .seg-opt-on {
+  background: var(--surface, #ffffff);
+  color: var(--indigo-text, #4f46e5);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  font-weight: 700;
+}
