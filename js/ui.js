@@ -69,9 +69,12 @@
     el.taskListContainer = document.getElementById('task-list-container');
     el.paginationContainer = document.getElementById('pagination-container');
 
+    el.scrollToTopBtn = document.getElementById('scroll-to-top-btn');
     el.fabAddBtn = document.getElementById('fab-add-btn');
     el.toggleSortGroupBtn = document.getElementById('toggle-sort-group-btn');
     el.sortGroupPopover = document.getElementById('sort-group-popover');
+    el.groupByCurrentLabel = document.getElementById('group-by-current-label');
+    el.groupByCurrentText = document.getElementById('group-by-current-text');
     el.toggleHideWeekends = document.getElementById('toggle-hide-weekends');
 
     el.toastContainer = document.getElementById('toast-container');
@@ -364,6 +367,14 @@
      Render Functions
      ========================================================= */
 
+  function updateScrollToTopVisibility() {
+    if (!el.scrollToTopBtn || !el.mainScroll) return;
+    const state = State.getState();
+    const isNext7View = state.activeNav.type === 'smart' && state.activeNav.id === 'next7';
+    const shouldShow = isNext7View && el.mainScroll.scrollTop > 250;
+    el.scrollToTopBtn.classList.toggle('hidden', !shouldShow);
+  }
+
   function renderAll() {
     const state = State.getState();
     renderSidebar(state);
@@ -372,6 +383,7 @@
     renderTimeline(state);
     renderTasks(state);
     renderFabControls(state);
+    updateScrollToTopVisibility();
     if (!el.settingsModal.classList.contains('hidden')) {
       renderSettingsModalContent(state);
     }
@@ -834,23 +846,36 @@ function renderTaskCard(task, state, isSimple) {
     }
 
   function renderFabControls(state) {
+    const groupLabels = {
+      none: 'なし',
+      date: '日付',
+      list: 'リスト',
+      priority: '優先度'
+    };
+    const currentGroup = state.settings.groupBy || 'date';
+
     el.sortGroupPopover.querySelectorAll('[data-group]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-group') === state.settings.groupBy);
+      btn.classList.toggle('active', btn.getAttribute('data-group') === currentGroup);
     });
+
+    if (el.groupByCurrentText) {
+      el.groupByCurrentText.textContent = groupLabels[currentGroup] || '日付';
+    }
+
+    const sortBy = state.settings.sortBy || 'time_asc';
     el.sortGroupPopover.querySelectorAll('[data-sort]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-sort') === state.settings.sortBy);
+      btn.classList.toggle('active', btn.getAttribute('data-sort') === sortBy);
     });
+
     el.sortGroupPopover.querySelectorAll('[data-view-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-view-mode') === (state.settings.viewMode || 'detailed'));
     });
-    el.sortGroupPopover.querySelectorAll('[data-list-style]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-list-style') === (state.settings.listStyle || 'card'));
-    });
+
     if (el.settingShowCompleted) {
       el.settingShowCompleted.checked = Boolean(state.settings.showCompletedInLists);
     }
     if (el.toggleHideWeekends) {
-      el.toggleHideWeekends.checked = Boolean(state.settings.hideWeekends);
+      el.toggleHideWeekends.checked = !state.settings.hideWeekends;
     }
   }
 
@@ -1761,7 +1786,12 @@ function renderTaskCard(task, state, isSimple) {
       }
     });
 
-    // Bottom-right FAB Dock
+    // Bottom-right FAB Dock & Scroll-to-Top
+    el.mainScroll?.addEventListener('scroll', updateScrollToTopVisibility, { passive: true });
+    el.scrollToTopBtn?.addEventListener('click', () => {
+      el.mainScroll?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
     el.fabAddBtn.addEventListener('click', () => openQuickAddModal());
 
     el.toggleSortGroupBtn.addEventListener('click', (e) => {
@@ -1784,16 +1814,11 @@ function renderTaskCard(task, state, isSimple) {
       const viewModeBtn = e.target.closest('[data-view-mode]');
       if (viewModeBtn) {
         State.updateSettings({ viewMode: viewModeBtn.getAttribute('data-view-mode') });
-        return;
-      }
-      const styleBtn = e.target.closest('[data-list-style]');
-      if (styleBtn) {
-        State.updateSettings({ listStyle: styleBtn.getAttribute('data-list-style') });
       }
     });
 
     el.toggleHideWeekends?.addEventListener('change', (e) => {
-      State.updateSettings({ hideWeekends: e.target.checked });
+      State.updateSettings({ hideWeekends: !e.target.checked });
     });
 
     document.addEventListener('click', (e) => {

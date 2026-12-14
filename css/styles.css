@@ -1410,6 +1410,48 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.fab-primary-stack {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fab-scroll-top {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--indigo);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.36);
+  display: grid;
+  place-items: center;
+  animation: popInScrollTop 0.16s ease;
+}
+
+.fab-scroll-top:hover {
+  background: var(--indigo-hover);
+}
+
+.fab-scroll-top:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.96);
+}
+
+@keyframes popInScrollTop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.88) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+  }
+}
+
 .fab-primary {
   width: 56px;
   height: 56px;
@@ -1433,7 +1475,6 @@ button:disabled {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   padding: 14px;
-  transform-origin: bottom right;
   animation: popIn 0.16s ease;
 }
 
@@ -2419,6 +2460,17 @@ button:disabled {
   .fab-pill-btn:hover {
     background: rgba(255, 255, 255, 0.12);
     color: #ffffff;
+  }
+
+  .fab-primary-stack {
+    flex: 1;
+    display: flex;
+  }
+
+  .fab-scroll-top {
+    bottom: calc(100% + 14px);
+    width: 40px;
+    height: 40px;
   }
 
   .fab-primary {
@@ -4245,6 +4297,24 @@ button:disabled {
 /* =========================================================
    表示設定ポップオーバー：アイコン1行化・並び替えアイコン調整
    ========================================================= */
+.popover-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popover-current-val {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 .chip-grid.popover-group-icons {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -4298,4 +4368,143 @@ button:disabled {
   color: var(--indigo-text, #4f46e5);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   font-weight: 700;
+}
+
+/* =========================================================
+   ポップオーバー4行化・2ボタン並び替え・文字入りピル型トグル
+   ========================================================= */
+.fab-popover .popover-divider {
+  margin: 9px 0;
+}
+
+/* グループ化ヘッダー（ラベル＋現在の選択状態） */
+.popover-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popover-group-header .popover-row-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.popover-group-current {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.chip-grid.popover-group-icons {
+  width: 100%;
+  gap: 6px;
+}
+
+.chip-grid.popover-group-icons .choice-chip {
+  height: 32px;
+}
+
+.popover-seg-compact {
+  width: 156px;
+}
+
+/* ポップオーバー内のセグメントボタンはタップ時のアニメーションを無効化 */
+.fab-popover .seg-btn,
+.fab-popover .seg-btn:active:not(:disabled) {
+  transform: none;
+  transition: none;
+}
+
+/* 文字入りピル型トグルスイッチ（完了・土日） */
+.popover-pill-pair-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.popover-pill-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.text-pill-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.text-pill-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 72px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #cbd5e1;
+  transition: background-color 0.2s ease;
+  padding: 0 7px;
+  box-sizing: border-box;
+}
+
+.text-pill-on,
+.text-pill-off {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+/* 初期状態（OFF＝ツマミ左・非表示） */
+.text-pill-on {
+  color: #ffffff;
+  opacity: 0;
+  margin-right: auto;
+}
+
+.text-pill-off {
+  color: #475569;
+  opacity: 1;
+  margin-left: auto;
+}
+
+.text-pill-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  transition: transform 0.2s ease;
+}
+
+/* チェックON時（ツマミ右・表示・色付き） */
+.text-pill-switch input:checked + .text-pill-track {
+  background: var(--indigo);
+}
+
+.text-pill-switch input:checked + .text-pill-track .text-pill-on {
+  opacity: 1;
+}
+
+.text-pill-switch input:checked + .text-pill-track .text-pill-off {
+  opacity: 0;
+}
+
+.text-pill-switch input:checked + .text-pill-track .text-pill-thumb {
+  transform: translateX(46px);
 }
