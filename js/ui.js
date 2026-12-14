@@ -1588,15 +1588,20 @@ function renderTaskCard(task, state, isSimple) {
     el.csvConfirmBtn.disabled = selectedCount === 0;
 
     el.csvPreviewList.innerHTML = pendingCsvRows.map((item, idx) => {
-      const { title, dueDate, isAllDay, startTime, endTime } = item.payload;
+      const { title, dueDate, isAllDay, startTime, endTime, listId } = item.payload;
       const dateStr = dueDate ? formatDateLabel(dueDate) : '日付なし';
       const timeStr = (!isAllDay && startTime) ? ` ${startTime}〜${endTime || ''}` : '';
+      const listNode = listId ? State.getNodeById(listId) : null;
+      const listColor = listNode ? State.getColorById(listNode.colorId) : null;
+      const listHtml = listNode
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:${listColor.text};font-weight:600;"><span class="meta-list-dot" style="background:${listColor.border};"></span>${escapeHtml(listNode.name)}</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:var(--text-secondary);font-weight:600;"><span class="meta-list-dot"></span>INBOX（未分類）</span>`;
       return `
         <label class="csv-preview-item ${item.warning ? 'has-warning' : ''}">
           <input type="checkbox" data-csv-row-idx="${idx}" ${item.checked ? 'checked' : ''} />
           <div class="csv-preview-info">
             <div class="csv-preview-title">${escapeHtml(title)}</div>
-            <div class="csv-preview-meta">${escapeHtml(dateStr + timeStr)}</div>
+            <div class="csv-preview-meta">${escapeHtml(dateStr + timeStr)}${listHtml}</div>
             ${item.warning ? `<div class="csv-preview-warn">⚠ ${escapeHtml(item.warning)}</div>` : ''}
           </div>
         </label>
