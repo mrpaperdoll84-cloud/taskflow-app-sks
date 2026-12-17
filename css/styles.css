@@ -4508,3 +4508,398 @@ button:disabled {
 .text-pill-switch input:checked + .text-pill-track .text-pill-thumb {
   transform: translateX(46px);
 }
+
+/* =========================================================
+   週間バーチカルカレンダー（Googleカレンダー風）
+   ========================================================= */
+.main-scroll.is-calendar-view {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-view-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.vcal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.vcal-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vcal-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.vcal-today-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vcal-month-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vcal-month-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.vcal-filter-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--indigo-text);
+  background: var(--indigo-soft);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.vcal-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.vcal-inner {
+  width: 100%;
+  min-width: 100%;
+  padding-bottom: calc(92px + var(--safe-bottom));
+}
+
+@media (max-width: 899px) {
+  .vcal-inner {
+    min-width: calc(44px + var(--cal-days, 7) * 76px);
+  }
+}
+
+.vcal-sticky-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-light);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.vcal-header-row,
+.vcal-allday-row,
+.vcal-body {
+  display: flex;
+}
+
+.vcal-corner-cell,
+.vcal-allday-label,
+.vcal-time-axis {
+  width: 44px;
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-light);
+}
+
+.vcal-corner-cell,
+.vcal-allday-label {
+  z-index: 25;
+}
+
+.vcal-time-axis {
+  z-index: 15;
+  height: calc(var(--vcal-hour-height, 52px) * 24);
+}
+
+.vcal-days-header-grid,
+.vcal-allday-grid,
+.vcal-days-grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cal-days, 7), minmax(0, 1fr));
+}
+
+/* 曜日・日付ヘッダー */
+.vcal-day-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.vcal-day-dow {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.vcal-day-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.vcal-day-header.is-sat .vcal-day-dow,
+.vcal-day-header.is-sat .vcal-day-num {
+  color: var(--blue-text);
+}
+
+.vcal-day-header.is-sun .vcal-day-dow,
+.vcal-day-header.is-sun .vcal-day-num {
+  color: var(--red-text);
+}
+
+.vcal-day-header.is-today .vcal-day-dow {
+  color: var(--indigo-text);
+}
+
+.vcal-day-header.is-today .vcal-day-num {
+  background: var(--indigo);
+  color: #ffffff;
+}
+
+/* 終日タスク上段バンド */
+.vcal-allday-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vcal-allday-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+
+.vcal-allday-cell {
+  min-height: 28px;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.vcal-allday-cell.is-weekend {
+  background: rgba(248, 250, 252, 0.75);
+}
+
+.vcal-allday-cell.is-today {
+  background: rgba(238, 242, 255, 0.45);
+}
+
+.vcal-allday-chip {
+  width: 100%;
+  text-align: left;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.vcal-allday-chip:active:not(:disabled) {
+  transform: none;
+}
+
+.vcal-allday-chip.is-completed {
+  opacity: 0.52;
+  text-decoration: line-through;
+}
+
+.vcal-allday-chip.is-waiting {
+  border-style: dashed;
+}
+
+/* 左端の時刻ラベル */
+.vcal-time-label {
+  position: absolute;
+  right: 5px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* 日別タイムグリッド */
+.vcal-day-col {
+  position: relative;
+  height: calc(var(--vcal-hour-height, 52px) * 24);
+  border-right: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+.vcal-day-col.is-weekend {
+  background: rgba(248, 250, 252, 0.75);
+}
+
+.vcal-day-col.is-today {
+  background: rgba(238, 242, 255, 0.35);
+}
+
+.vcal-hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border-light);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vcal-halfhour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgba(226, 232, 240, 0.75);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 時間指定タスクブロック */
+.vcal-event {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  text-align: left;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.vcal-event:hover {
+  z-index: 6;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+}
+
+.vcal-event:active:not(:disabled) {
+  transform: none;
+}
+
+.vcal-event.is-compact {
+  justify-content: center;
+  padding: 1px 4px;
+}
+
+.vcal-event.is-completed {
+  opacity: 0.52;
+  text-decoration: line-through;
+}
+
+.vcal-event.is-waiting {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.vcal-event-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.vcal-event.is-compact .vcal-event-title {
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+}
+
+.vcal-event-time {
+  font-size: 9.5px;
+  font-weight: 600;
+  opacity: 0.85;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 現在時刻の赤いライン */
+.vcal-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--red);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.vcal-now-line::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}

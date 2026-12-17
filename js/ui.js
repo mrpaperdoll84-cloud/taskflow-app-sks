@@ -24,6 +24,7 @@
   const Storage = global.TaskFlowStorage;
   const State = global.TaskFlowState;
   const Timeline = global.TaskFlowTimeline;
+  const Calendar = global.TaskFlowCalendar;
 
   // UI transient state
   let editingTaskId = null;
@@ -34,6 +35,8 @@
   let pendingRestorePreview = null;
   let pendingCsvRows = [];
   let confirmCallback = null;
+  let isCalendarView = false;
+  let calendarWeekStart = null;
 
   // DOM References
   const el = {};
@@ -59,6 +62,9 @@
     el.toggleCardsCollapseBtn = document.getElementById('toggle-cards-collapse-btn');
     el.cardsIconVisible = document.getElementById('cards-icon-visible');
     el.cardsIconHidden = document.getElementById('cards-icon-hidden');
+    el.toggleCalendarViewBtn = document.getElementById('toggle-calendar-view-btn');
+    el.calIconCalendar = document.getElementById('cal-icon-calendar');
+    el.calIconList = document.getElementById('cal-icon-list');
     el.headerDetailAddBtn = document.getElementById('header-detail-add-btn');
 
     el.backupBanner = document.getElementById('backup-banner');
@@ -66,6 +72,8 @@
     el.bannerBackupDismissBtn = document.getElementById('banner-backup-dismiss-btn');
 
     el.miniTimelineSection = document.getElementById('mini-timeline-section');
+    el.calendarViewSection = document.getElementById('calendar-view-section');
+    el.taskListSection = document.getElementById('task-list-section');
     el.taskListContainer = document.getElementById('task-list-container');
     el.paginationContainer = document.getElementById('pagination-container');
 
@@ -369,6 +377,10 @@
 
   function updateScrollToTopVisibility() {
     if (!el.scrollToTopBtn || !el.mainScroll) return;
+    if (isCalendarView) {
+      el.scrollToTopBtn.classList.add('hidden');
+      return;
+    }
     const state = State.getState();
     const isNext7View = state.activeNav.type === 'smart' && state.activeNav.id === 'next7';
     const shouldShow = isNext7View && el.mainScroll.scrollTop > 250;
@@ -380,8 +392,19 @@
     renderSidebar(state);
     renderMainHeader(state);
     renderBackupBanner(state);
-    renderTimeline(state);
-    renderTasks(state);
+    el.mainScroll?.classList.toggle('is-calendar-view', isCalendarView);
+    if (isCalendarView) {
+      el.miniTimelineSection.classList.add('hidden');
+      el.taskListSection?.classList.add('hidden');
+      el.calendarViewSection?.classList.remove('hidden');
+      renderCalendar(state);
+    } else {
+      Calendar.stopNowUpdater();
+      el.calendarViewSection?.classList.add('hidden');
+      el.taskListSection?.classList.remove('hidden');
+      renderTimeline(state);
+      renderTasks(state);
+    }
     renderFabControls(state);
     updateScrollToTopVisibility();
     if (!el.settingsModal.classList.contains('hidden')) {
@@ -490,9 +513,13 @@
   }
 
   function renderMainHeader(state) {
-    const filtered = State.getFilteredAndSortedTasks();
-    el.mainViewTitle.textContent = State.getActiveViewTitle();
-    el.mainViewCount.textContent = `${filtered.length}件`;
+    if (isCalendarView) {
+      el.mainViewTitle.textContent = '週間カレンダー';
+    } else {
+      const filtered = State.getFilteredAndSortedTasks();
+      el.mainViewTitle.textContent = State.getActiveViewTitle();
+      el.mainViewCount.textContent = `${filtered.length}件`;
+    }
 
     const pills = [];
     if (state.searchQuery && state.searchQuery.trim()) {
@@ -514,13 +541,21 @@
 
     const isNext7View = state.activeNav.type === 'smart' && state.activeNav.id === 'next7';
     if (el.toggleCardsCollapseBtn) {
-      el.toggleCardsCollapseBtn.classList.toggle('hidden', !isNext7View);
+      el.toggleCardsCollapseBtn.classList.toggle('hidden', isCalendarView || !isNext7View);
       const isCardsCollapsed = Boolean(state.settings.cardsCollapsed);
       el.toggleCardsCollapseBtn.setAttribute('aria-pressed', String(isCardsCollapsed));
       el.toggleCardsCollapseBtn.classList.toggle('is-active', isCardsCollapsed);
       el.toggleCardsCollapseBtn.title = isCardsCollapsed ? 'タスクカードを表示' : 'タスクカードを非表示';
       el.cardsIconVisible?.classList.toggle('hidden', isCardsCollapsed);
       el.cardsIconHidden?.classList.toggle('hidden', !isCardsCollapsed);
+    }
+
+    if (el.toggleCalendarViewBtn) {
+      el.toggleCalendarViewBtn.classList.toggle('is-active', isCalendarView);
+      el.toggleCalendarViewBtn.setAttribute('aria-pressed', String(isCalendarView));
+      el.toggleCalendarViewBtn.title = isCalendarView ? 'タスク一覧に戻る' : '週間カレンダーに切り替え';
+      el.calIconCalendar?.classList.toggle('hidden', isCalendarView);
+      el.calIconList?.classList.toggle('hidden', !isCalendarView);
     }
   }
 
@@ -548,6 +583,36 @@
         openDetailModal(null, slot);
       }
     });
+  }
+
+  function renderCalendar(state) {
+    if (!el.calendarViewSection) return;
+    if (!calendarWeekStart) {
+      const baseDate = (state.activeNav.type === 'smart' && state.activeNav.id === 'tomorrow')
+        ? addDays(getTodayStr(), 1)
+        : getTodayStr();
+      calendarWeekStart = Calendar.getMondayStr(baseDate);
+    }
+    const weekCount = Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
+      getTaskBlockStyle: (task) => {
+        const listNode = task.listId ? State.getNodeById(task.listId) : null;
+        if (listNode) {
+          return State.getColorById(listNode.colorId);
+        }
+        return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
+      },
+      onChangeWeek: (newWeekStart) => {
+        calendarWeekStart = newWeekStart;
+        renderAll();
+      },
+      onSelectTask: (taskId) => {
+        openDetailModal(taskId);
+      },
+      onSelectEmptySlot: (slot) => {
+        openDetailModal(null, slot);
+      }
+    });
+    el.mainViewCount.textContent = `${weekCount}件`;
   }
 
   function scrollToAndHighlightTask(taskId, { scroll = true } = {}) {
@@ -1750,6 +1815,24 @@ function renderTaskCard(task, state, isSimple) {
         ...(next ? { groupBy: 'date' } : {})
       });
     });
+
+    el.toggleCalendarViewBtn?.addEventListener('click', () => {
+      isCalendarView = !isCalendarView;
+      if (isCalendarView) {
+        const state = State.getState();
+        const baseDate = (state.activeNav.type === 'smart' && state.activeNav.id === 'tomorrow')
+          ? addDays(getTodayStr(), 1)
+          : getTodayStr();
+        calendarWeekStart = Calendar.getMondayStr(baseDate);
+        if (el.calendarViewSection) {
+          delete el.calendarViewSection.dataset.vcalScrolled;
+        }
+      } else {
+        Calendar.stopNowUpdater();
+      }
+      renderAll();
+    });
+    
     el.headerDetailAddBtn.addEventListener('click', () => openDetailModal(null));
     el.bannerBackupNowBtn.addEventListener('click', () => {
       State.performBackupExport();
