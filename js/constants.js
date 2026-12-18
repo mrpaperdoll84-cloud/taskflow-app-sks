@@ -55,7 +55,9 @@
     groupBy: 'date', // 'none' | 'date' | 'list' | 'priority'
     sortBy: 'time_asc', // 'time_asc' | 'time_desc' | 'priority_desc' | 'priority_asc'
     overdueCollapsed: true,
-    hideWeekends: false
+    hideWeekends: false,
+    calendarDays: 7,
+    calendarCompactHours: false
   };
 
   function toLocalDateStr(date) {
