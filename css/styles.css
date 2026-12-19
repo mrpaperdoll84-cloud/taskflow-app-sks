@@ -5219,3 +5219,34 @@ button:disabled {
   position: relative;
   z-index: 2;
 }
+
+/* カレンダー日付切替のスライドアニメーション */
+#calendar-view-section.cal-slide-next {
+  animation: calSlideFromRight 0.22s ease-out;
+}
+
+#calendar-view-section.cal-slide-prev {
+  animation: calSlideFromLeft 0.22s ease-out;
+}
+
+@keyframes calSlideFromRight {
+  from {
+    opacity: 0.35;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes calSlideFromLeft {
+  from {
+    opacity: 0.35;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

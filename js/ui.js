@@ -1869,15 +1869,71 @@ function renderTaskCard(task, state, isSimple) {
       renderAll();
     });
 
-    el.calPrevBtn?.addEventListener('click', () => {
+    const shiftCalendarPeriod = (direction) => {
       const state = State.getState();
-      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, -1);
+      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, direction);
       renderAll();
+
+      if (el.calendarViewSection) {
+        el.calendarViewSection.classList.remove('cal-slide-next', 'cal-slide-prev');
+        void el.calendarViewSection.offsetWidth;
+        el.calendarViewSection.classList.add(direction > 0 ? 'cal-slide-next' : 'cal-slide-prev');
+      }
+    };
+
+    el.calPrevBtn?.addEventListener('click', () => {
+      shiftCalendarPeriod(-1);
     });
+
     el.calTodayBtn?.addEventListener('click', () => {
       calendarWeekStart = getTodayStr();
       renderAll();
     });
+
+    el.calNextBtn?.addEventListener('click', () => {
+      shiftCalendarPeriod(1);
+    });
+
+    if (el.calendarViewSection) {
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swipeTracking = false;
+
+      el.calendarViewSection.addEventListener('touchstart', (e) => {
+        if (!isCalendarView || e.touches.length !== 1) {
+          swipeTracking = false;
+          return;
+        }
+        if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
+          swipeTracking = false;
+          return;
+        }
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+        swipeTracking = true;
+      }, { passive: true });
+
+      el.calendarViewSection.addEventListener('touchend', (e) => {
+        if (!swipeTracking || !isCalendarView || e.changedTouches.length !== 1) {
+          swipeTracking = false;
+          return;
+        }
+        swipeTracking = false;
+
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+
+        if (absX < 60 || absX <= absY * 1.4) return;
+
+        shiftCalendarPeriod(dx < 0 ? 1 : -1);
+      }, { passive: true });
+
+      el.calendarViewSection.addEventListener('touchcancel', () => {
+        swipeTracking = false;
+      }, { passive: true });
+    }
     el.calNextBtn?.addEventListener('click', () => {
       const state = State.getState();
       calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, 1);
