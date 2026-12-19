@@ -55,9 +55,14 @@
     el.openSettingsBtn = document.getElementById('open-settings-btn');
 
     el.mainArea = document.querySelector('.main-area');
+    el.mainHeader = document.querySelector('.main-header');
     el.mainScroll = document.getElementById('main-scroll');
     el.mainViewTitle = document.getElementById('main-view-title');
     el.mainViewCount = document.getElementById('main-view-count');
+    el.calHeaderNav = document.getElementById('cal-header-nav');
+    el.calPrevBtn = document.getElementById('cal-prev-btn');
+    el.calTodayBtn = document.getElementById('cal-today-btn');
+    el.calNextBtn = document.getElementById('cal-next-btn');
     el.activeFilterPills = document.getElementById('active-filter-pills');
     el.toggleCardsCollapseBtn = document.getElementById('toggle-cards-collapse-btn');
     el.cardsIconVisible = document.getElementById('cards-icon-visible');
@@ -523,11 +528,27 @@
     return calendarWeekStart;
   }
 
+  function updateCalendarNavLabels(state) {
+    const navUnit = Calendar.getNavUnitLabel(state);
+    if (el.calPrevBtn) {
+      el.calPrevBtn.title = `前の${navUnit}`;
+      el.calPrevBtn.setAttribute('aria-label', `前の${navUnit}`);
+    }
+    if (el.calNextBtn) {
+      el.calNextBtn.title = `次の${navUnit}`;
+      el.calNextBtn.setAttribute('aria-label', `次の${navUnit}`);
+    }
+  }
+
   function renderMainHeader(state) {
+    el.mainHeader?.classList.toggle('is-calendar-mode', isCalendarView);
     el.mainViewTitle.classList.toggle('is-cal-range', isCalendarView);
+    el.mainViewCount?.classList.toggle('hidden', isCalendarView);
+    el.calHeaderNav?.classList.toggle('hidden', !isCalendarView);
     if (isCalendarView) {
       const startStr = ensureCalendarWeekStart(state);
       el.mainViewTitle.textContent = Calendar.getDateRangeTitle(startStr, state);
+      updateCalendarNavLabels(state);
     } else {
       const filtered = State.getFilteredAndSortedTasks();
       el.mainViewTitle.textContent = State.getActiveViewTitle();
@@ -601,17 +622,13 @@
   function renderCalendar(state) {
     if (!el.calendarViewSection) return;
     ensureCalendarWeekStart(state);
-    const weekCount = Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
+    Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
       getTaskBlockStyle: (task) => {
         const listNode = task.listId ? State.getNodeById(task.listId) : null;
         if (listNode) {
           return State.getColorById(listNode.colorId);
         }
         return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
-      },
-      onChangeWeek: (newWeekStart) => {
-        calendarWeekStart = newWeekStart;
-        renderAll();
       },
       onSelectTask: (taskId) => {
         openDetailModal(taskId);
@@ -620,7 +637,6 @@
         openDetailModal(null, slot);
       }
     });
-    el.mainViewCount.textContent = `${weekCount}件`;
   }
 
   function scrollToAndHighlightTask(taskId, { scroll = true } = {}) {
@@ -1852,6 +1868,21 @@ function renderTaskCard(task, state, isSimple) {
       }
       renderAll();
     });
+
+    el.calPrevBtn?.addEventListener('click', () => {
+      const state = State.getState();
+      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, -1);
+      renderAll();
+    });
+    el.calTodayBtn?.addEventListener('click', () => {
+      calendarWeekStart = getTodayStr();
+      renderAll();
+    });
+    el.calNextBtn?.addEventListener('click', () => {
+      const state = State.getState();
+      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, 1);
+      renderAll();
+    });
     
     el.headerDetailAddBtn.addEventListener('click', () => openDetailModal(null));
     el.bannerBackupNowBtn.addEventListener('click', () => {
@@ -2518,10 +2549,6 @@ function renderTaskCard(task, state, isSimple) {
       }
     });
   }
-  
-  /* =========================================================
-     Bootstrap
-     ========================================================= */
 
   function init() {
     cacheElements();
@@ -2533,9 +2560,15 @@ function renderTaskCard(task, state, isSimple) {
     setupModalTopSwipeClose(el.taskDetailModal, () => {
       closeDetailModal({ autoSave: Boolean(editingTaskId) });
     });
-    State.subscribe(renderAll);
+    setupModalTopSwipeClose(el.nodeEditorModal);
+    setupModalTopSwipeClose(el.settingsModal);
+    State.subscribe(() => renderAll());
     renderAll();
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })(window);

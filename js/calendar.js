@@ -147,6 +147,26 @@
     return cursor;
   }
 
+  function shiftStartDate(weekStartStr, state, direction) {
+    const hideWeekends = Boolean(state?.settings?.hideWeekends);
+    const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
+    const dates = getCalendarDates(weekStartStr, dayCount, hideWeekends);
+    const baseStart = dates[0] || weekStartStr;
+
+    if (dayCount === 'week') {
+      return addDays(getMondayStr(weekStartStr), direction > 0 ? 7 : -7);
+    }
+    if (dayCount === 1) {
+      return addDays(weekStartStr, direction > 0 ? 1 : -1);
+    }
+    return shiftCalendarDate(baseStart, direction > 0 ? dayCount : -dayCount, hideWeekends);
+  }
+
+  function getNavUnitLabel(state) {
+    const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
+    return (dayCount === 7 || dayCount === 'week') ? '週' : `${dayCount}日`;
+  }
+
   function getFilterLabel() {
     return null;
   }
@@ -313,7 +333,7 @@
     const todayStr = getTodayStr();
     const dates = getCalendarDates(weekStartStr, dayCount, hideWeekends);
     const isFitWidth = dayCount === 5 || dayCount === 7 || dayCount === 'week';
-    const navUnit = (dayCount === 7 || dayCount === 'week') ? '週' : `${dayCount}日`;
+    
     const dateSet = new Set(dates);
 
     // 土日非表示で金曜と月曜が隣り合う位置を判定する
@@ -327,9 +347,7 @@
         after: Boolean(curD && prevD && prevD.getDay() === 5 && curD.getDay() === 1)
       };
     };
-    const monthTitle = formatMonthTitle(dates);
-    const filterLabel = getFilterLabel(state);
-
+    
     // 再描画前に表示中のスクロール位置を記憶（切替補正直後は上書きしない）
     if (skipNextPreRenderCapture) {
       skipNextPreRenderCapture = false;
@@ -545,27 +563,7 @@
       `;
     }).join('');
 
-    const filterPillHtml = filterLabel
-      ? `<span class="vcal-filter-badge">${escapeHtml(filterLabel)}</span>`
-      : '';
-
     containerEl.innerHTML = `
-      <div class="vcal-toolbar">
-        <div class="vcal-nav-group">
-          <button type="button" class="icon-btn vcal-nav-btn js-vcal-prev" title="前の${navUnit}" aria-label="前の${navUnit}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          </button>
-          <button type="button" class="btn btn-secondary btn-xs vcal-today-btn js-vcal-today">今日</button>
-          <button type="button" class="icon-btn vcal-nav-btn js-vcal-next" title="次の${navUnit}" aria-label="次の${navUnit}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-          </button>
-        </div>
-        <div class="vcal-month-wrap">
-          <span class="vcal-month-title">${escapeHtml(monthTitle)}</span>
-          ${filterPillHtml}
-        </div>
-      </div>
-
       <div class="vcal-scroll-area${isFitWidth ? ' is-fit-width' : ''}" style="--cal-days:${dates.length};--vcal-hour-height:${HOUR_HEIGHT}px;--vcal-total-height:${totalHeight}px;">
         <div class="vcal-inner">
           <div class="vcal-sticky-top">
@@ -585,34 +583,6 @@
         </div>
       </div>
     `;
-
-    // 期間切り替え
-    const basePrevStart = dates[0] || weekStartStr;
-    containerEl.querySelector('.js-vcal-prev')?.addEventListener('click', () => {
-      let nextStart;
-      if (dayCount === 'week') {
-        nextStart = addDays(getMondayStr(weekStartStr), -7);
-      } else if (dayCount === 1) {
-        nextStart = addDays(weekStartStr, -1);
-      } else {
-        nextStart = shiftCalendarDate(basePrevStart, -dayCount, hideWeekends);
-      }
-      callbacks.onChangeWeek(nextStart);
-    });
-    containerEl.querySelector('.js-vcal-next')?.addEventListener('click', () => {
-      let nextStart;
-      if (dayCount === 'week') {
-        nextStart = addDays(getMondayStr(weekStartStr), 7);
-      } else if (dayCount === 1) {
-        nextStart = addDays(weekStartStr, 1);
-      } else {
-        nextStart = shiftCalendarDate(basePrevStart, dayCount, hideWeekends);
-      }
-      callbacks.onChangeWeek(nextStart);
-    });
-    containerEl.querySelector('.js-vcal-today')?.addEventListener('click', () => {
-      callbacks.onChangeWeek(getTodayStr());
-    });
 
     // 予定ブロック（終日・時間指定）のタップ → 既存の詳細モーダルを開く
     containerEl.querySelectorAll('[data-vcal-task-id]').forEach((btn) => {
@@ -702,6 +672,8 @@
   global.TaskFlowCalendar = {
     getMondayStr,
     getDateRangeTitle,
+    shiftStartDate,
+    getNavUnitLabel,
     saveScrollPosition,
     remapScrollForCompactChange,
     renderVerticalCalendar,

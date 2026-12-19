@@ -5141,3 +5141,81 @@ button:disabled {
 .vcal-day-col.is-after-weekend-gap {
   border-left: 3px double rgba(148, 163, 184, 0.55);
 }
+
+/* =========================================================
+   カレンダー表示時のヘッダー1行化（件数非表示・期間移動ボタン統合）
+   ========================================================= */
+.main-header.is-calendar-mode {
+  gap: 8px;
+}
+
+.main-header.is-calendar-mode .main-header-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.main-header.is-calendar-mode .view-heading {
+  gap: 0;
+  min-width: 0;
+}
+
+.main-header.is-calendar-mode .active-filter-pills:empty {
+  display: none;
+}
+
+.main-header.is-calendar-mode .vcal-nav-group {
+  flex-shrink: 0;
+}
+
+@media (max-width: 899px) {
+  .main-header.is-calendar-mode {
+    gap: 6px;
+  }
+
+  .main-header.is-calendar-mode #sidebar-open-btn {
+    flex-shrink: 0;
+  }
+
+  .main-header.is-calendar-mode .main-header-left {
+    gap: 6px;
+  }
+
+  .main-header.is-calendar-mode .main-header-right {
+    gap: 6px;
+  }
+
+  .main-header.is-calendar-mode .view-title.is-cal-range {
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+
+  .main-header.is-calendar-mode .vcal-nav-group {
+    gap: 2px;
+  }
+
+  .main-header.is-calendar-mode .vcal-nav-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .main-header.is-calendar-mode .vcal-today-btn {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+}
+
+/* 表示設定ポップオーバー表示中、画面全体を透明な層で覆い背面タップを遮断 */
+.fab-dock:has(.fab-popover:not(.hidden))::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: transparent;
+}
+
+.fab-dock .fab-popover,
+.fab-dock .fab-row {
+  position: relative;
+  z-index: 2;
+}
