@@ -4648,7 +4648,7 @@ button:disabled {
 
 .vcal-time-axis {
   z-index: 15;
-  height: calc(var(--vcal-hour-height, 52px) * 24);
+  height: var(--vcal-total-height, calc(var(--vcal-hour-height, 52px) * 24));
 }
 
 .vcal-days-header-grid,
@@ -4788,7 +4788,7 @@ button:disabled {
 /* 日別タイムグリッド */
 .vcal-day-col {
   position: relative;
-  height: calc(var(--vcal-hour-height, 52px) * 24);
+  height: var(--vcal-total-height, calc(var(--vcal-hour-height, 52px) * 24));
   border-right: 1px solid var(--border-subtle);
   cursor: pointer;
 }
@@ -4910,4 +4910,234 @@ button:disabled {
   height: 8px;
   border-radius: 50%;
   background: var(--red);
+}
+
+/* =========================================================
+   表示設定ポップオーバー：リスト用・カレンダー用の出し分け
+   ========================================================= */
+.fab-popover.is-calendar-mode [data-list-only],
+.fab-popover:not(.is-calendar-mode) [data-cal-only] {
+  display: none !important;
+}
+
+.popover-cal-days-wrap {
+  width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.popover-cal-days {
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.popover-cal-days .seg-btn {
+  height: 30px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.popover-cal-days-divider {
+  height: 1px;
+  margin: 0 4px;
+  background: var(--border-light);
+}
+
+.popover-cal-week-btn {
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .popover-cal-days-wrap .seg-btn:not(.active):hover {
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--text-primary);
+  }
+}
+
+.popover-cal-week-btn.active {
+  background: var(--bg-surface);
+  color: var(--indigo-text);
+  box-shadow: var(--shadow-xs);
+}
+
+.popover-cal-week-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.popover-cal-week-main svg {
+  flex-shrink: 0;
+}
+
+.popover-cal-week-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(148, 163, 184, 0.14);
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.popover-cal-week-btn.active .popover-cal-week-sub {
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+}
+
+/* =========================================================
+   カレンダー見出し（日付範囲）・早朝/深夜縮小レイアウト
+   ========================================================= */
+.view-title.is-cal-range {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+@media (max-width: 899px) {
+  .view-title.is-cal-range {
+    font-size: 16px;
+  }
+}
+
+.popover-cal-compact-row {
+  align-items: center;
+}
+
+.popover-label-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.popover-row-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.popover-cal-hours {
+  width: 124px;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-light);
+}
+
+.popover-cal-hours .seg-btn {
+  height: 28px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+/* 縮小時間帯（早朝 0-6時・深夜 20-24時）の視覚装飾 */
+.vcal-axis-compact-zone,
+.vcal-compact-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(148, 163, 184, 0.11);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.vcal-time-label {
+  z-index: 1;
+}
+
+.vcal-time-label.is-compact-tick {
+  font-size: 9.5px;
+  opacity: 0.78;
+}
+
+.vcal-time-label.is-zone-boundary {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.vcal-hour-line.is-compact-hour {
+  background: rgba(203, 213, 225, 0.45);
+}
+
+.vcal-hour-line.is-zone-boundary {
+  background: #cbd5e1;
+}
+
+.vcal-event.is-tiny {
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.vcal-event.is-tiny .vcal-event-title {
+  font-size: 10px;
+  line-height: 1.15;
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   5日・7日表示の1画面フィット ＆ 土日非表示の二重線
+   ========================================================= */
+.vcal-scroll-area.is-fit-width {
+  overflow-x: hidden;
+}
+
+@media (max-width: 899px) {
+  .vcal-scroll-area.is-fit-width .vcal-inner {
+    min-width: 100%;
+  }
+
+  /* 狭い列でも文字領域を少し広げる（左右の余白のみ微調整） */
+  .vcal-scroll-area.is-fit-width .vcal-allday-cell {
+    padding-left: 1px;
+    padding-right: 1px;
+  }
+
+  .vcal-scroll-area.is-fit-width .vcal-allday-chip {
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+
+  .vcal-scroll-area.is-fit-width .vcal-event {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* 金曜と月曜の境界：通常の線を消して細い二重線にする */
+.vcal-day-header.is-before-weekend-gap,
+.vcal-allday-cell.is-before-weekend-gap,
+.vcal-day-col.is-before-weekend-gap {
+  border-right: none;
+}
+
+.vcal-day-header.is-after-weekend-gap,
+.vcal-allday-cell.is-after-weekend-gap,
+.vcal-day-col.is-after-weekend-gap {
+  border-left: 3px double rgba(148, 163, 184, 0.55);
 }

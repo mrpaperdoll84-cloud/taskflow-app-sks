@@ -84,6 +84,7 @@
     el.groupByCurrentLabel = document.getElementById('group-by-current-label');
     el.groupByCurrentText = document.getElementById('group-by-current-text');
     el.toggleHideWeekends = document.getElementById('toggle-hide-weekends');
+    el.calWeekSubLabel = document.getElementById('cal-week-sub-label');
 
     el.toastContainer = document.getElementById('toast-container');
 
@@ -512,9 +513,21 @@
     `;
   }
 
+  function ensureCalendarWeekStart(state) {
+    if (!calendarWeekStart) {
+      const baseDate = (state.activeNav.type === 'smart' && state.activeNav.id === 'tomorrow')
+        ? addDays(getTodayStr(), 1)
+        : getTodayStr();
+      calendarWeekStart = baseDate;
+    }
+    return calendarWeekStart;
+  }
+
   function renderMainHeader(state) {
+    el.mainViewTitle.classList.toggle('is-cal-range', isCalendarView);
     if (isCalendarView) {
-      el.mainViewTitle.textContent = '週間カレンダー';
+      const startStr = ensureCalendarWeekStart(state);
+      el.mainViewTitle.textContent = Calendar.getDateRangeTitle(startStr, state);
     } else {
       const filtered = State.getFilteredAndSortedTasks();
       el.mainViewTitle.textContent = State.getActiveViewTitle();
@@ -587,12 +600,7 @@
 
   function renderCalendar(state) {
     if (!el.calendarViewSection) return;
-    if (!calendarWeekStart) {
-      const baseDate = (state.activeNav.type === 'smart' && state.activeNav.id === 'tomorrow')
-        ? addDays(getTodayStr(), 1)
-        : getTodayStr();
-      calendarWeekStart = Calendar.getMondayStr(baseDate);
-    }
+    ensureCalendarWeekStart(state);
     const weekCount = Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
       getTaskBlockStyle: (task) => {
         const listNode = task.listId ? State.getNodeById(task.listId) : null;
@@ -941,6 +949,23 @@ function renderTaskCard(task, state, isSimple) {
     }
     if (el.toggleHideWeekends) {
       el.toggleHideWeekends.checked = !state.settings.hideWeekends;
+    }
+    if (el.sortGroupPopover) {
+      el.sortGroupPopover.classList.toggle('is-calendar-mode', isCalendarView);
+      const rawCalDays = state.settings.calendarDays;
+      const currentCalDays = rawCalDays === 'week' ? 'week' : String(Number(rawCalDays) || 7);
+      el.sortGroupPopover.querySelectorAll('[data-cal-days]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-cal-days') === currentCalDays);
+      });
+      if (el.calWeekSubLabel) {
+        el.calWeekSubLabel.textContent = state.settings.hideWeekends
+          ? '月曜始まり・月〜金'
+          : '月曜始まり・月〜日';
+      }
+      const isCompactHours = String(Boolean(state.settings.calendarCompactHours));
+      el.sortGroupPopover.querySelectorAll('[data-cal-compact]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-cal-compact') === isCompactHours);
+      });
     }
   }
 
@@ -1817,18 +1842,13 @@ function renderTaskCard(task, state, isSimple) {
     });
 
     el.toggleCalendarViewBtn?.addEventListener('click', () => {
-      isCalendarView = !isCalendarView;
       if (isCalendarView) {
-        const state = State.getState();
-        const baseDate = (state.activeNav.type === 'smart' && state.activeNav.id === 'tomorrow')
-          ? addDays(getTodayStr(), 1)
-          : getTodayStr();
-        calendarWeekStart = Calendar.getMondayStr(baseDate);
-        if (el.calendarViewSection) {
-          delete el.calendarViewSection.dataset.vcalScrolled;
-        }
-      } else {
+        Calendar.saveScrollPosition(el.calendarViewSection);
         Calendar.stopNowUpdater();
+        isCalendarView = false;
+      } else {
+        ensureCalendarWeekStart(State.getState());
+        isCalendarView = true;
       }
       renderAll();
     });
@@ -1897,6 +1917,32 @@ function renderTaskCard(task, state, isSimple) {
       const viewModeBtn = e.target.closest('[data-view-mode]');
       if (viewModeBtn) {
         State.updateSettings({ viewMode: viewModeBtn.getAttribute('data-view-mode') });
+        return;
+      }
+      const calDaysBtn = e.target.closest('[data-cal-days]');
+      if (calDaysBtn) {
+        const rawNext = calDaysBtn.getAttribute('data-cal-days');
+        const nextDays = rawNext === 'week' ? 'week' : Number(rawNext);
+        const rawPrev = State.getState().settings.calendarDays;
+        const prevDays = rawPrev === 'week' ? 'week' : (Number(rawPrev) || 7);
+        if (nextDays !== prevDays) {
+          if (!calendarWeekStart) {
+            calendarWeekStart = getTodayStr();
+          }
+          State.updateSettings({ calendarDays: nextDays });
+        }
+        return;
+      }
+
+      const calCompactBtn = e.target.closest('[data-cal-compact]');
+      if (calCompactBtn) {
+        const nextCompact = calCompactBtn.getAttribute('data-cal-compact') === 'true';
+        const prevCompact = Boolean(State.getState().settings.calendarCompactHours);
+        if (nextCompact !== prevCompact) {
+          Calendar.saveScrollPosition(el.calendarViewSection);
+          Calendar.remapScrollForCompactChange(prevCompact, nextCompact);
+          State.updateSettings({ calendarCompactHours: nextCompact });
+        }
       }
     });
 

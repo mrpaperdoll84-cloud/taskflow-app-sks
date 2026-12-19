@@ -167,8 +167,54 @@
       <div class="fab-dock" aria-label="クイック操作バー">
         <!-- Popover for Display Options & Sort -->
         <div id="sort-group-popover" class="fab-popover hidden" role="dialog" aria-modal="true" aria-label="表示設定・並び替え">
+          <!-- カレンダービュー専用：表示日数 -->
+          <div class="popover-section" data-cal-only>
+            <span class="popover-row-label">表示日数</span>
+            <div class="popover-cal-days-wrap" id="cal-days-options">
+              <div class="segmented-group popover-cal-days">
+                <button type="button" class="seg-btn" data-cal-days="1">1日</button>
+                <button type="button" class="seg-btn" data-cal-days="3">3日</button>
+                <button type="button" class="seg-btn" data-cal-days="4">4日</button>
+                <button type="button" class="seg-btn" data-cal-days="5">5日</button>
+                <button type="button" class="seg-btn" data-cal-days="7">7日</button>
+              </div>
+              <div class="popover-cal-days-divider" aria-hidden="true"></div>
+              <button type="button" class="seg-btn popover-cal-week-btn" data-cal-days="week">
+                <span class="popover-cal-week-main">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                    <rect x="6" y="13" width="12" height="5" rx="1" fill="currentColor" stroke="none" opacity="0.35"></rect>
+                  </svg>
+                  <span>週</span>
+                </span>
+                <span id="cal-week-sub-label" class="popover-cal-week-sub">月曜始まり・月〜日</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="popover-divider" data-cal-only></div>
+
+          <!-- カレンダービュー専用：早朝・深夜の縮小表示 -->
+          <div class="popover-section" data-cal-only>
+            <div class="popover-inline-row popover-cal-compact-row">
+              <div class="popover-label-stack">
+                <span class="popover-row-label">早朝・深夜</span>
+                <span class="popover-row-sub">0-6時・20-24時</span>
+              </div>
+              <div class="segmented-group popover-cal-hours" id="cal-hours-options">
+                <button type="button" class="seg-btn" data-cal-compact="false">通常</button>
+                <button type="button" class="seg-btn" data-cal-compact="true">縮小</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="popover-divider" data-cal-only></div>
+
           <!-- 1行目：グループ化 -->
-          <div class="popover-section">
+          <div class="popover-section" data-list-only>
             <div class="popover-group-header">
               <span class="popover-row-label">グループ化</span>
               <span id="group-by-current-text" class="popover-group-current">日付</span>
@@ -189,10 +235,10 @@
             </div>
           </div>
 
-          <div class="popover-divider"></div>
+          <div class="popover-divider" data-list-only></div>
 
           <!-- 2行目：並び替え（表示形式と同じセグメント2択） -->
-          <div class="popover-section">
+          <div class="popover-section" data-list-only>
             <div class="popover-inline-row">
               <span class="popover-row-label">開始時間</span>
               <div class="segmented-group popover-seg-compact">
@@ -209,10 +255,10 @@
             </div>
           </div>
 
-          <div class="popover-divider"></div>
+          <div class="popover-divider" data-list-only></div>
 
           <!-- 3行目：表示形式 -->
-          <div class="popover-section">
+          <div class="popover-section" data-list-only>
             <div class="popover-inline-row">
               <span class="popover-row-label">表示形式</span>
               <div class="segmented-group popover-seg-compact">
@@ -222,7 +268,7 @@
             </div>
           </div>
 
-          <div class="popover-divider"></div>
+          <div class="popover-divider" data-list-only></div>
 
           <!-- 4行目：完了タスク・土日表示（文字入りピル型トグル） -->
           <div class="popover-section">
