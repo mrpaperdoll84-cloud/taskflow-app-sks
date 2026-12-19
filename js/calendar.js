@@ -16,6 +16,13 @@
   const EARLY_END_HOUR = 6;
   const LATE_START_HOUR = 20;
   const TOTAL_MINUTES = 1440;
+  const RESIZE_STEP_MIN = 15;
+  const LONG_PRESS_MS = 450;
+  const LONG_PRESS_MOVE_LIMIT = 10;
+  const MOVE_DRAG_THRESHOLD = 8;
+  const AUTO_SCROLL_EDGE_Y = 48;
+  const AUTO_SCROLL_EDGE_X = 36;
+  const AUTO_SCROLL_SPEED = 10;
 
   let nowIntervalId = null;
   let currentCompactHours = false;
@@ -25,6 +32,35 @@
   let isRestoringScroll = false;
   let skipNextPreRenderCapture = false;
   let restoreRafId = null;
+  let activeResizeTaskId = null;
+  let activeLongPressTimer = null;
+  let activeMoveCleanup = null;
+
+  function clearLongPressTimer() {
+    if (activeLongPressTimer !== null) {
+      clearTimeout(activeLongPressTimer);
+      activeLongPressTimer = null;
+    }
+  }
+
+  function getMinEventHeightPx(startMin, compactHours) {
+    return (compactHours && (startMin < EARLY_END_HOUR * 60 || startMin >= LATE_START_HOUR * 60))
+      ? 18
+      : 20;
+  }
+
+  function formatResizeTime(min) {
+    return minutesToTime(Math.max(0, Math.min(TOTAL_MINUTES - 1, Math.round(min))));
+  }
+
+  function clearResizeModeUI(containerEl) {
+    activeResizeTaskId = null;
+    if (!containerEl) return;
+    containerEl.querySelectorAll('.vcal-event.is-resize-mode').forEach((el) => {
+      el.classList.remove('is-resize-mode', 'is-resizing');
+    });
+    containerEl.querySelectorAll('.vcal-resize-badge').forEach((el) => el.remove());
+  }
   function getMondayStr(dateStr) {
     const baseStr = dateStr || getTodayStr();
     const d = parseDateStr(baseStr) || parseDateStr(getTodayStr());
@@ -348,6 +384,11 @@
       };
     };
     
+    clearLongPressTimer();
+    if (typeof activeMoveCleanup === 'function') {
+      activeMoveCleanup();
+    }
+
     // 再描画前に表示中のスクロール位置を記憶（切替補正直後は上書きしない）
     if (skipNextPreRenderCapture) {
       skipNextPreRenderCapture = false;
@@ -363,6 +404,7 @@
       timedMap.set(d, []);
     });
 
+    let hasActiveResizeTask = false;
     weekTasks.forEach((task) => {
       const startMin = (!task.isAllDay && task.startTime) ? timeToMinutes(task.startTime) : null;
       if (startMin !== null) {
@@ -371,10 +413,14 @@
           endMin = Math.min(TOTAL_MINUTES, startMin + 30);
         }
         timedMap.get(task.dueDate).push({ task, startMin, endMin });
+        if (task.id === activeResizeTaskId) hasActiveResizeTask = true;
       } else {
         allDayMap.get(task.dueDate).push(task);
       }
     });
+    if (activeResizeTaskId && !hasActiveResizeTask) {
+      activeResizeTaskId = null;
+    }
 
     // 曜日ヘッダー
     const dayHeadersHtml = dates.map((dateStr, index) => {
@@ -518,35 +564,40 @@
         const topPx = minutesToY(startMin, compactHours);
         const bottomPx = minutesToY(endMin, compactHours);
         const rawHeightPx = bottomPx - topPx;
-        const minHeightPx = compactHours && (startMin < EARLY_END_HOUR * 60 || startMin >= LATE_START_HOUR * 60)
-          ? 18
-          : 20;
+        const minHeightPx = getMinEventHeightPx(startMin, compactHours);
         const heightPx = Math.max(minHeightPx, rawHeightPx);
         const leftPct = (col / totalCols) * 100;
         const widthPct = (1 / totalCols) * 100;
         const style = callbacks.getTaskBlockStyle(task);
+        const isResizeMode = activeResizeTaskId === task.id;
 
         const evClasses = [
           'vcal-event',
           task.completed ? 'is-completed' : '',
           task.isWaiting ? 'is-waiting' : '',
           heightPx < 34 ? 'is-compact' : '',
-          heightPx < 22 ? 'is-tiny' : ''
+          heightPx < 22 ? 'is-tiny' : '',
+          isResizeMode ? 'is-resize-mode' : ''
         ].filter(Boolean).join(' ');
 
         const timeLabel = task.startTime + (task.endTime ? `-${task.endTime}` : '');
 
         return `
-          <button
-            type="button"
+          <div
+            role="button"
+            tabindex="0"
             class="${evClasses}"
             data-vcal-task-id="${escapeHtml(task.id)}"
+            data-start-min="${startMin}"
+            data-end-min="${endMin}"
             style="top:${topPx}px;height:${heightPx}px;left:calc(${leftPct}% + 1px);width:calc(${widthPct}% - 2px);background:${style.bg};border-color:${style.border};color:${style.text};"
             title="${escapeHtml(task.title)} (${escapeHtml(timeLabel)})"
           >
+            <span class="vcal-resize-handle vcal-resize-handle-top" data-resize-edge="start" aria-hidden="true"></span>
             <span class="vcal-event-title">${escapeHtml(task.title)}</span>
             ${heightPx >= 36 ? `<span class="vcal-event-time">${escapeHtml(timeLabel)}</span>` : ''}
-          </button>
+            <span class="vcal-resize-handle vcal-resize-handle-bottom" data-resize-edge="end" aria-hidden="true"></span>
+          </div>
         `;
       }).join('');
 
@@ -584,28 +635,858 @@
       </div>
     `;
 
-    // 予定ブロック（終日・時間指定）のタップ → 既存の詳細モーダルを開く
-    containerEl.querySelectorAll('[data-vcal-task-id]').forEach((btn) => {
+    const scrollAreaEl = containerEl.querySelector('.vcal-scroll-area');
+    const daysGridEl = containerEl.querySelector('.vcal-days-grid');
+    const stickyTopEl = containerEl.querySelector('.vcal-sticky-top');
+    const dayColEls = Array.from(containerEl.querySelectorAll('.vcal-day-col'));
+    const allDayCellEls = Array.from(containerEl.querySelectorAll('.vcal-allday-cell'));
+    let longPressState = null;
+    let activeMoveDrag = null;
+    let suppressNextClick = false;
+    let suppressClearTimer = null;
+    let suppressSwipeUntil = 0;
+
+    const getStickyBottom = () => {
+      if (stickyTopEl) return stickyTopEl.getBoundingClientRect().bottom;
+      return scrollAreaEl ? scrollAreaEl.getBoundingClientRect().top : 0;
+    };
+
+    const cancelLongPress = () => {
+      clearLongPressTimer();
+      longPressState = null;
+    };
+
+    const armSuppressClick = () => {
+      suppressNextClick = true;
+      if (suppressClearTimer !== null) {
+        clearTimeout(suppressClearTimer);
+        suppressClearTimer = null;
+      }
+    };
+
+    const scheduleSuppressClear = () => {
+      if (suppressClearTimer !== null) clearTimeout(suppressClearTimer);
+      suppressClearTimer = setTimeout(() => {
+        suppressNextClick = false;
+        suppressClearTimer = null;
+      }, 300);
+    };
+
+    const consumeSuppressClick = () => {
+      if (!suppressNextClick) return false;
+      suppressNextClick = false;
+      if (suppressClearTimer !== null) {
+        clearTimeout(suppressClearTimer);
+        suppressClearTimer = null;
+      }
+      return true;
+    };
+
+    const clearDropHighlights = () => {
+      dayColEls.forEach((col) => col.classList.remove('is-drop-target'));
+      allDayCellEls.forEach((cell) => cell.classList.remove('is-drop-target'));
+    };
+
+    const stopAutoScroll = (drag) => {
+      if (drag.autoScrollRafId !== null) {
+        cancelAnimationFrame(drag.autoScrollRafId);
+        drag.autoScrollRafId = null;
+      }
+    };
+
+    const cleanupMoveDrag = () => {
+      if (!activeMoveDrag) return;
+      const drag = activeMoveDrag;
+      activeMoveDrag = null;
+      activeMoveCleanup = null;
+
+      stopAutoScroll(drag);
+      document.removeEventListener('pointermove', drag.onPointerMove);
+      document.removeEventListener('pointerup', drag.onPointerUp);
+      document.removeEventListener('pointercancel', drag.onPointerCancel);
+
+      try { drag.eventEl.releasePointerCapture(drag.pointerId); } catch (_) {}
+
+      drag.eventEl.classList.remove('is-move-ready', 'is-move-origin');
+      scrollAreaEl?.classList.remove('is-event-dragging');
+      if (drag.ghostEl) drag.ghostEl.remove();
+      if (drag.allDayGhostEl) drag.allDayGhostEl.remove();
+      clearDropHighlights();
+    };
+
+    const findTargetCol = (clientX) => {
+      if (dayColEls.length === 0) return null;
+      for (let i = 0; i < dayColEls.length; i += 1) {
+        const rect = dayColEls[i].getBoundingClientRect();
+        if (clientX >= rect.left && clientX <= rect.right) {
+          return { colEl: dayColEls[i], colIndex: i, rect };
+        }
+      }
+      const firstRect = dayColEls[0].getBoundingClientRect();
+      if (clientX < firstRect.left) {
+        return { colEl: dayColEls[0], colIndex: 0, rect: firstRect };
+      }
+      const lastIdx = dayColEls.length - 1;
+      return { colEl: dayColEls[lastIdx], colIndex: lastIdx, rect: dayColEls[lastIdx].getBoundingClientRect() };
+    };
+
+    const ensureGhostEl = (drag) => {
+      if (drag.ghostEl || !daysGridEl) return;
+      const ghost = document.createElement('div');
+      ghost.className = 'vcal-event-ghost';
+      ghost.style.background = drag.eventEl.style.background;
+      ghost.style.borderColor = drag.eventEl.style.borderColor;
+      ghost.style.color = drag.eventEl.style.color;
+      if (drag.eventEl.classList.contains('is-waiting')) ghost.classList.add('is-waiting');
+      if (drag.eventEl.classList.contains('is-completed')) ghost.classList.add('is-completed');
+
+      const titleClone = document.createElement('span');
+      titleClone.className = 'vcal-event-title';
+      titleClone.textContent = drag.title;
+      ghost.appendChild(titleClone);
+
+      const timeSpan = document.createElement('span');
+      timeSpan.className = 'vcal-event-time';
+      ghost.appendChild(timeSpan);
+
+      const badge = document.createElement('span');
+      badge.className = 'vcal-resize-badge';
+      ghost.appendChild(badge);
+
+      daysGridEl.appendChild(ghost);
+      drag.ghostEl = ghost;
+      drag.ghostTimeEl = timeSpan;
+      drag.ghostBadgeEl = badge;
+    };
+
+    const ensureAllDayGhostEl = (drag) => {
+      if (drag.allDayGhostEl) return;
+      const ghost = document.createElement('div');
+      ghost.className = 'vcal-allday-drag-ghost';
+      if (drag.eventEl.classList.contains('is-waiting')) ghost.classList.add('is-waiting');
+      if (drag.eventEl.classList.contains('is-completed')) ghost.classList.add('is-completed');
+      ghost.style.position = 'fixed';
+      ghost.style.zIndex = '9999';
+      ghost.style.pointerEvents = 'none';
+      ghost.style.boxSizing = 'border-box';
+      ghost.style.padding = '3px 6px';
+      ghost.style.borderRadius = '6px';
+      ghost.style.borderWidth = '1px';
+      ghost.style.borderStyle = 'solid';
+      ghost.style.fontSize = '11px';
+      ghost.style.fontWeight = '600';
+      ghost.style.lineHeight = '1.2';
+      ghost.style.overflow = 'visible';
+      ghost.style.boxShadow = '0 6px 16px rgba(15, 23, 42, 0.22)';
+      ghost.style.opacity = '0.96';
+      ghost.style.background = drag.eventEl.style.background;
+      ghost.style.borderColor = drag.eventEl.style.borderColor;
+      ghost.style.color = drag.eventEl.style.color;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = drag.title;
+      labelSpan.style.display = 'block';
+      labelSpan.style.overflow = 'hidden';
+      labelSpan.style.textOverflow = 'ellipsis';
+      labelSpan.style.whiteSpace = 'nowrap';
+      ghost.appendChild(labelSpan);
+
+      const badge = document.createElement('span');
+      badge.className = 'vcal-allday-drag-badge';
+      badge.style.position = 'absolute';
+      badge.style.padding = '2px 6px';
+      badge.style.borderRadius = '999px';
+      badge.style.background = '#1e293b';
+      badge.style.color = '#ffffff';
+      badge.style.fontSize = '10px';
+      badge.style.fontWeight = '700';
+      badge.style.lineHeight = '1.2';
+      badge.style.whiteSpace = 'nowrap';
+      badge.style.boxShadow = '0 2px 6px rgba(15, 23, 42, 0.25)';
+      ghost.appendChild(badge);
+
+      document.body.appendChild(ghost);
+      drag.allDayGhostEl = ghost;
+      drag.allDayGhostBadgeEl = badge;
+    };
+
+    const updateMovePosition = (drag, clientX, clientY) => {
+      const found = findTargetCol(clientX);
+      if (!found) return;
+      const { colEl, colIndex, rect } = found;
+      const targetDate = colEl.getAttribute('data-vcal-date');
+      if (!targetDate) return;
+
+      const stickyBottom = getStickyBottom();
+      if (clientY <= stickyBottom) {
+        const targetAllDayCell = allDayCellEls.find(
+          (cell) => cell.getAttribute('data-vcal-allday-date') === targetDate
+        ) || allDayCellEls[colIndex];
+        if (!targetAllDayCell) return;
+
+        drag.curMode = 'allday';
+        drag.curDate = targetDate;
+
+        clearDropHighlights();
+        targetAllDayCell.classList.add('is-drop-target');
+        if (drag.ghostEl) drag.ghostEl.style.display = 'none';
+
+        ensureAllDayGhostEl(drag);
+        const cellRect = targetAllDayCell.getBoundingClientRect();
+        const ghostWidth = Math.max(40, cellRect.width - 4);
+        const ghostLeft = Math.max(2, Math.min(window.innerWidth - ghostWidth - 2, cellRect.left + 2));
+        const ghostTop = cellRect.top + 3;
+
+        drag.allDayGhostEl.style.display = '';
+        drag.allDayGhostEl.style.left = `${ghostLeft}px`;
+        drag.allDayGhostEl.style.top = `${ghostTop}px`;
+        drag.allDayGhostEl.style.width = `${ghostWidth}px`;
+
+        if (drag.allDayGhostBadgeEl) {
+          const badgeText = targetDate !== drag.origDate
+            ? `${formatShortDayLabel(targetDate)} 終日`
+            : '終日';
+          drag.allDayGhostBadgeEl.textContent = badgeText;
+          drag.allDayGhostBadgeEl.style.top = ghostTop < 28 ? 'calc(100% + 4px)' : '-22px';
+          if (colIndex === 0) {
+            drag.allDayGhostBadgeEl.style.left = '0';
+            drag.allDayGhostBadgeEl.style.right = 'auto';
+            drag.allDayGhostBadgeEl.style.transform = 'none';
+          } else if (colIndex === dayColEls.length - 1) {
+            drag.allDayGhostBadgeEl.style.left = 'auto';
+            drag.allDayGhostBadgeEl.style.right = '0';
+            drag.allDayGhostBadgeEl.style.transform = 'none';
+          } else {
+            drag.allDayGhostBadgeEl.style.left = '50%';
+            drag.allDayGhostBadgeEl.style.right = 'auto';
+            drag.allDayGhostBadgeEl.style.transform = 'translateX(-50%)';
+          }
+        }
+        return;
+      }
+
+      drag.curMode = 'timed';
+      if (drag.allDayGhostEl) drag.allDayGhostEl.style.display = 'none';
+
+      const newTopPx = clientY - drag.pointerOffsetY - rect.top;
+      const rawStart = yToMinutes(newTopPx, compactHours);
+      const snappedStart = Math.round(rawStart / RESIZE_STEP_MIN) * RESIZE_STEP_MIN;
+      const maxStart = Math.max(
+        0,
+        Math.floor((TOTAL_MINUTES - drag.durationMin) / RESIZE_STEP_MIN) * RESIZE_STEP_MIN
+      );
+      const curStart = Math.max(0, Math.min(maxStart, snappedStart));
+      const curEnd = Math.min(TOTAL_MINUTES, curStart + drag.durationMin);
+
+      drag.curDate = targetDate;
+      drag.curStart = curStart;
+      drag.curEnd = curEnd;
+
+      clearDropHighlights();
+      colEl.classList.add('is-drop-target');
+
+      ensureGhostEl(drag);
+      if (!drag.ghostEl) return;
+      drag.ghostEl.style.display = '';
+
+      const topPx = minutesToY(curStart, compactHours);
+      const bottomPx = minutesToY(curEnd, compactHours);
+      const heightPx = Math.max(getMinEventHeightPx(curStart, compactHours), bottomPx - topPx);
+
+      drag.ghostEl.style.top = `${topPx}px`;
+      drag.ghostEl.style.height = `${heightPx}px`;
+      drag.ghostEl.style.left = `${colEl.offsetLeft + 1}px`;
+      drag.ghostEl.style.width = `${Math.max(0, colEl.offsetWidth - 2)}px`;
+      drag.ghostEl.classList.toggle('is-compact', heightPx < 34);
+      drag.ghostEl.classList.toggle('is-tiny', heightPx < 22);
+
+      const timeText = `${formatResizeTime(curStart)}-${formatResizeTime(curEnd)}`;
+      if (drag.ghostTimeEl) {
+        drag.ghostTimeEl.style.display = heightPx >= 36 ? '' : 'none';
+        drag.ghostTimeEl.textContent = timeText;
+      }
+      if (drag.ghostBadgeEl) {
+        const badgeText = targetDate !== drag.origDate
+          ? `${formatShortDayLabel(targetDate)} ${timeText}`
+          : timeText;
+        drag.ghostBadgeEl.textContent = badgeText;
+        drag.ghostBadgeEl.classList.toggle('is-badge-bottom', topPx < 28);
+        drag.ghostBadgeEl.classList.toggle('is-edge-left', colIndex === 0);
+        drag.ghostBadgeEl.classList.toggle('is-edge-right', colIndex === dayColEls.length - 1);
+      }
+    };
+
+    const stepAutoScroll = (drag) => {
+      if (activeMoveDrag !== drag || !drag.hasMoved || !scrollAreaEl) {
+        stopAutoScroll(drag);
+        return;
+      }
+      const scrollRect = scrollAreaEl.getBoundingClientRect();
+      const stickyBottom = getStickyBottom();
+      const leftEdge = scrollRect.left + 44;
+
+      let scrollDy = 0;
+      let scrollDx = 0;
+
+      if (drag.curMode !== 'allday') {
+        if (drag.lastClientY < stickyBottom + AUTO_SCROLL_EDGE_Y) {
+          scrollDy = -AUTO_SCROLL_SPEED;
+        } else if (drag.lastClientY > scrollRect.bottom - AUTO_SCROLL_EDGE_Y) {
+          scrollDy = AUTO_SCROLL_SPEED;
+        }
+      }
+
+      if (scrollAreaEl.scrollWidth > scrollAreaEl.clientWidth) {
+        if (drag.lastClientX < leftEdge + AUTO_SCROLL_EDGE_X) {
+          scrollDx = -AUTO_SCROLL_SPEED;
+        } else if (drag.lastClientX > scrollRect.right - AUTO_SCROLL_EDGE_X) {
+          scrollDx = AUTO_SCROLL_SPEED;
+        }
+      }
+
+      if (scrollDy === 0 && scrollDx === 0) {
+        stopAutoScroll(drag);
+        return;
+      }
+
+      const prevTop = scrollAreaEl.scrollTop;
+      const prevLeft = scrollAreaEl.scrollLeft;
+      if (scrollDy !== 0) scrollAreaEl.scrollTop += scrollDy;
+      if (scrollDx !== 0) scrollAreaEl.scrollLeft += scrollDx;
+
+      if (scrollAreaEl.scrollTop !== prevTop || scrollAreaEl.scrollLeft !== prevLeft) {
+        updateMovePosition(drag, drag.lastClientX, drag.lastClientY);
+        drag.autoScrollRafId = requestAnimationFrame(() => stepAutoScroll(drag));
+      } else {
+        stopAutoScroll(drag);
+      }
+    };
+
+    const ensureAutoScroll = (drag) => {
+      if (drag.autoScrollRafId === null && drag.hasMoved) {
+        drag.autoScrollRafId = requestAnimationFrame(() => stepAutoScroll(drag));
+      }
+    };
+
+    const startMoveDrag = (eventEl, taskId, pressInfo, isAllDay = false) => {
+      const origIsAllDay = Boolean(isAllDay);
+      const origDate = origIsAllDay
+        ? eventEl.closest('[data-vcal-allday-date]')?.getAttribute('data-vcal-allday-date')
+        : eventEl.closest('[data-vcal-date]')?.getAttribute('data-vcal-date');
+      if (!origDate) return false;
+
+      let origStart = null;
+      let origEnd = null;
+      let durationMin = 60;
+      let pointerOffsetY = 0;
+
+      if (!origIsAllDay) {
+        origStart = Number(eventEl.getAttribute('data-start-min'));
+        origEnd = Number(eventEl.getAttribute('data-end-min'));
+        if (!Number.isFinite(origStart) || !Number.isFinite(origEnd)) return false;
+        const eventRect = eventEl.getBoundingClientRect();
+        durationMin = Math.max(1, origEnd - origStart);
+        pointerOffsetY = Math.max(0, Math.min(eventRect.height, pressInfo.lastY - eventRect.top));
+      }
+
+      const titleEl = eventEl.querySelector('.vcal-event-title');
+      const taskTitle = titleEl ? titleEl.textContent : (eventEl.textContent || '').trim();
+
+      const drag = {
+        taskId,
+        title: taskTitle,
+        pointerId: pressInfo.pointerId,
+        eventEl,
+        origIsAllDay,
+        origDate,
+        origStart,
+        origEnd,
+        curMode: origIsAllDay ? 'allday' : 'timed',
+        curDate: origDate,
+        curStart: origStart,
+        curEnd: origEnd,
+        durationMin,
+        startClientX: pressInfo.lastX,
+        startClientY: pressInfo.lastY,
+        lastClientX: pressInfo.lastX,
+        lastClientY: pressInfo.lastY,
+        pointerOffsetY,
+        hasMoved: false,
+        ghostEl: null,
+        ghostTimeEl: null,
+        ghostBadgeEl: null,
+        allDayGhostEl: null,
+        allDayGhostBadgeEl: null,
+        autoScrollRafId: null
+      };
+
+      drag.onPointerMove = (e) => {
+        if (activeMoveDrag !== drag || e.pointerId !== drag.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        drag.lastClientX = e.clientX;
+        drag.lastClientY = e.clientY;
+
+        if (!drag.hasMoved) {
+          const dx = Math.abs(e.clientX - drag.startClientX);
+          const dy = Math.abs(e.clientY - drag.startClientY);
+          if (dx < MOVE_DRAG_THRESHOLD && dy < MOVE_DRAG_THRESHOLD) return;
+          drag.hasMoved = true;
+          drag.eventEl.classList.remove('is-move-ready');
+          drag.eventEl.classList.add('is-move-origin');
+        }
+
+        updateMovePosition(drag, e.clientX, e.clientY);
+        ensureAutoScroll(drag);
+      };
+
+      const finishDrag = (e, shouldCommit) => {
+        if (activeMoveDrag !== drag || e.pointerId !== drag.pointerId) return;
+        e.stopPropagation();
+        const moved = drag.hasMoved;
+        const origIsAllDayVal = drag.origIsAllDay;
+        const origDateVal = drag.origDate;
+        const origStartVal = drag.origStart;
+        const origEndVal = drag.origEnd;
+        const curModeVal = drag.curMode;
+        const curDateVal = drag.curDate;
+        const curStartVal = drag.curStart;
+        const curEndVal = drag.curEnd;
+
+        cleanupMoveDrag();
+        suppressSwipeUntil = Date.now() + 350;
+        scheduleSuppressClear();
+
+        if (!shouldCommit) return;
+
+        if (!moved) {
+          if (!origIsAllDayVal) {
+            clearResizeModeUI(containerEl);
+            activeResizeTaskId = taskId;
+            eventEl.classList.add('is-resize-mode');
+          }
+          return;
+        }
+
+        if (typeof callbacks.onMoveTask !== 'function') return;
+
+        if (curModeVal === 'allday') {
+          const changed = !origIsAllDayVal || curDateVal !== origDateVal;
+          if (changed) {
+            callbacks.onMoveTask(taskId, {
+              dueDate: curDateVal,
+              isAllDay: true,
+              startTime: null,
+              endTime: null
+            });
+          }
+          return;
+        }
+
+        const nextStartStr = formatResizeTime(curStartVal);
+        const nextEndStr = formatResizeTime(curEndVal);
+        const changed = origIsAllDayVal
+          || curDateVal !== origDateVal
+          || nextStartStr !== formatResizeTime(origStartVal)
+          || nextEndStr !== formatResizeTime(origEndVal);
+
+        if (changed) {
+          callbacks.onMoveTask(taskId, {
+            dueDate: curDateVal,
+            isAllDay: false,
+            startTime: nextStartStr,
+            endTime: nextEndStr
+          });
+        }
+      };
+
+      drag.onPointerUp = (e) => finishDrag(e, true);
+      drag.onPointerCancel = (e) => finishDrag(e, false);
+
+      activeMoveDrag = drag;
+      activeMoveCleanup = cleanupMoveDrag;
+
+      eventEl.classList.add('is-move-ready');
+      scrollAreaEl?.classList.add('is-event-dragging');
+      try { eventEl.setPointerCapture(drag.pointerId); } catch (_) {}
+
+      document.addEventListener('pointermove', drag.onPointerMove, { passive: false });
+      document.addEventListener('pointerup', drag.onPointerUp);
+      document.addEventListener('pointercancel', drag.onPointerCancel);
+      return true;
+    };
+
+    scrollAreaEl?.addEventListener('scroll', cancelLongPress, { passive: true });
+
+    // 終日チップのタップ・長押しドラッグ移動（下部へドロップで1時間予定化）
+    containerEl.querySelectorAll('.vcal-allday-chip').forEach((btn) => {
+      const taskId = btn.getAttribute('data-vcal-task-id');
+      if (!taskId) return;
+
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      btn.addEventListener('touchstart', (e) => {
+        if (activeMoveDrag && activeMoveDrag.taskId === taskId) {
+          e.stopPropagation();
+        }
+      }, { passive: true });
+
+      btn.addEventListener('touchmove', (e) => {
+        if (activeMoveDrag && activeMoveDrag.taskId === taskId) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, { passive: false });
+
+      ['touchend', 'touchcancel'].forEach((type) => {
+        btn.addEventListener(type, (e) => {
+          if ((activeMoveDrag && activeMoveDrag.taskId === taskId)
+            || Date.now() < suppressSwipeUntil) {
+            e.stopPropagation();
+          }
+        }, { passive: true });
+      });
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        cancelLongPress();
+        if (activeMoveDrag) cleanupMoveDrag();
+        longPressState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY
+        };
+
+        activeLongPressTimer = setTimeout(() => {
+          const pressInfo = longPressState;
+          activeLongPressTimer = null;
+          longPressState = null;
+          if (!pressInfo) return;
+
+          clearResizeModeUI(containerEl);
+          armSuppressClick();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(25);
+          }
+          startMoveDrag(btn, taskId, pressInfo, true);
+        }, LONG_PRESS_MS);
+      });
+
+      btn.addEventListener('pointermove', (e) => {
+        if (!longPressState || e.pointerId !== longPressState.pointerId) return;
+        longPressState.lastX = e.clientX;
+        longPressState.lastY = e.clientY;
+        const dx = Math.abs(e.clientX - longPressState.startX);
+        const dy = Math.abs(e.clientY - longPressState.startY);
+        if (dx > LONG_PRESS_MOVE_LIMIT || dy > LONG_PRESS_MOVE_LIMIT) {
+          cancelLongPress();
+        }
+      });
+
+      const finishAllDayLongPress = (e) => {
+        if (longPressState && e.pointerId === longPressState.pointerId) {
+          cancelLongPress();
+        }
+        if (suppressNextClick && !activeMoveDrag) {
+          scheduleSuppressClear();
+        }
+      };
+
+      btn.addEventListener('pointerup', finishAllDayLongPress);
+      btn.addEventListener('pointercancel', finishAllDayLongPress);
+
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const taskId = btn.getAttribute('data-vcal-task-id');
-        if (taskId) callbacks.onSelectTask(taskId);
+        if (activeMoveDrag) return;
+        if (consumeSuppressClick()) return;
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
+        callbacks.onSelectTask(taskId);
       });
     });
 
-    // 終日の空き枠タップ → 終日タスク新規作成
+    // 時間指定タスクのタップ・長押し伸縮モード・上下ハンドルドラッグ
+    containerEl.querySelectorAll('.vcal-event').forEach((eventEl) => {
+      const taskId = eventEl.getAttribute('data-vcal-task-id');
+      if (!taskId) return;
+
+      eventEl.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+
+      // 伸縮モード中・長押し移動モード中のカード上でのスクロールや横スワイプ（日付移動）を防ぐ
+      eventEl.addEventListener('touchstart', (e) => {
+        if (activeResizeTaskId === taskId || (activeMoveDrag && activeMoveDrag.taskId === taskId)) {
+          e.stopPropagation();
+        }
+      }, { passive: true });
+
+      eventEl.addEventListener('touchmove', (e) => {
+        if (activeResizeTaskId === taskId) {
+          e.stopPropagation();
+          return;
+        }
+        if (activeMoveDrag && activeMoveDrag.taskId === taskId) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, { passive: false });
+
+      ['touchend', 'touchcancel'].forEach((type) => {
+        eventEl.addEventListener(type, (e) => {
+          if (activeResizeTaskId === taskId
+            || (activeMoveDrag && activeMoveDrag.taskId === taskId)
+            || Date.now() < suppressSwipeUntil) {
+            e.stopPropagation();
+          }
+        }, { passive: true });
+      });
+
+      eventEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('.vcal-resize-handle')) return;
+        if (activeResizeTaskId === taskId) return;
+
+        cancelLongPress();
+        if (activeMoveDrag) cleanupMoveDrag();
+        longPressState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY
+        };
+
+        activeLongPressTimer = setTimeout(() => {
+          const pressInfo = longPressState;
+          activeLongPressTimer = null;
+          longPressState = null;
+          if (!pressInfo) return;
+
+          clearResizeModeUI(containerEl);
+          armSuppressClick();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(25);
+          }
+          const started = startMoveDrag(eventEl, taskId, pressInfo);
+          if (!started) {
+            activeResizeTaskId = taskId;
+            eventEl.classList.add('is-resize-mode');
+          }
+        }, LONG_PRESS_MS);
+      });
+
+      eventEl.addEventListener('pointermove', (e) => {
+        if (!longPressState || e.pointerId !== longPressState.pointerId) return;
+        longPressState.lastX = e.clientX;
+        longPressState.lastY = e.clientY;
+        const dx = Math.abs(e.clientX - longPressState.startX);
+        const dy = Math.abs(e.clientY - longPressState.startY);
+        if (dx > LONG_PRESS_MOVE_LIMIT || dy > LONG_PRESS_MOVE_LIMIT) {
+          cancelLongPress();
+        }
+      });
+
+      const finishLongPressPointer = (e) => {
+        if (longPressState && e.pointerId === longPressState.pointerId) {
+          cancelLongPress();
+        }
+        if (suppressNextClick && !activeMoveDrag) {
+          scheduleSuppressClear();
+        }
+      };
+
+      eventEl.addEventListener('pointerup', finishLongPressPointer);
+      eventEl.addEventListener('pointercancel', finishLongPressPointer);
+
+      eventEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target.closest('.vcal-resize-handle')) return;
+        if (activeMoveDrag) return;
+        if (consumeSuppressClick()) return;
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
+        callbacks.onSelectTask(taskId);
+      });
+
+      eventEl.addEventListener('keydown', (e) => {
+        if (e.target !== eventEl) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (activeResizeTaskId) {
+            clearResizeModeUI(containerEl);
+            return;
+          }
+          callbacks.onSelectTask(taskId);
+        } else if (e.key === 'Escape' && activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+        }
+      });
+
+      eventEl.querySelectorAll('.vcal-resize-handle').forEach((handleEl) => {
+        const edge = handleEl.getAttribute('data-resize-edge');
+
+        handleEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
+        handleEl.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+        }, { passive: true });
+
+        handleEl.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }, { passive: false });
+
+        handleEl.addEventListener('touchend', (e) => {
+          e.stopPropagation();
+        }, { passive: true });
+
+        handleEl.addEventListener('touchcancel', (e) => {
+          e.stopPropagation();
+        }, { passive: true });
+
+        let dragState = null;
+
+        const applyVisualRange = (sMin, eMin, badgeEl) => {
+          const nextTop = minutesToY(sMin, compactHours);
+          const nextBottom = minutesToY(eMin, compactHours);
+          const nextHeight = Math.max(getMinEventHeightPx(sMin, compactHours), nextBottom - nextTop);
+          eventEl.style.top = `${nextTop}px`;
+          eventEl.style.height = `${nextHeight}px`;
+          eventEl.classList.toggle('is-compact', nextHeight < 34);
+          eventEl.classList.toggle('is-tiny', nextHeight < 22);
+          const timeText = `${formatResizeTime(sMin)}-${formatResizeTime(eMin)}`;
+          const timeEl = eventEl.querySelector('.vcal-event-time');
+          if (timeEl) timeEl.textContent = timeText;
+          if (badgeEl) {
+            badgeEl.textContent = timeText;
+            badgeEl.classList.toggle('is-badge-bottom', nextTop < 28);
+          }
+        };
+
+        handleEl.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          if (activeResizeTaskId !== taskId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          cancelLongPress();
+
+          const origStart = Number(eventEl.getAttribute('data-start-min'));
+          const origEnd = Number(eventEl.getAttribute('data-end-min'));
+          if (!Number.isFinite(origStart) || !Number.isFinite(origEnd)) return;
+
+          const badgeEl = document.createElement('span');
+          badgeEl.className = 'vcal-resize-badge';
+          eventEl.appendChild(badgeEl);
+          eventEl.classList.add('is-resizing');
+
+          dragState = {
+            pointerId: e.pointerId,
+            startClientY: e.clientY,
+            origStart,
+            origEnd,
+            curStart: origStart,
+            curEnd: origEnd,
+            startTopPx: minutesToY(origStart, compactHours),
+            startBottomPx: minutesToY(origEnd, compactHours),
+            badgeEl
+          };
+
+          applyVisualRange(origStart, origEnd, badgeEl);
+          try { handleEl.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        handleEl.addEventListener('pointermove', (e) => {
+          if (!dragState || e.pointerId !== dragState.pointerId) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          const deltaY = e.clientY - dragState.startClientY;
+          if (edge === 'start') {
+            const rawMin = yToMinutes(dragState.startTopPx + deltaY, compactHours);
+            const snapped = Math.round(rawMin / RESIZE_STEP_MIN) * RESIZE_STEP_MIN;
+            const maxStart = Math.max(0, dragState.origEnd - RESIZE_STEP_MIN);
+            dragState.curStart = Math.max(0, Math.min(maxStart, snapped));
+          } else {
+            const rawMin = yToMinutes(dragState.startBottomPx + deltaY, compactHours);
+            const snapped = Math.round(rawMin / RESIZE_STEP_MIN) * RESIZE_STEP_MIN;
+            const minEnd = Math.min(TOTAL_MINUTES, dragState.origStart + RESIZE_STEP_MIN);
+            dragState.curEnd = Math.max(minEnd, Math.min(TOTAL_MINUTES, snapped));
+          }
+
+          applyVisualRange(dragState.curStart, dragState.curEnd, dragState.badgeEl);
+        });
+
+        const endDrag = (e, shouldCommit) => {
+          if (!dragState || e.pointerId !== dragState.pointerId) return;
+          e.stopPropagation();
+          try { handleEl.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          const finished = dragState;
+          dragState = null;
+          finished.badgeEl.remove();
+          eventEl.classList.remove('is-resizing');
+
+          const nextStartStr = formatResizeTime(finished.curStart);
+          const nextEndStr = formatResizeTime(finished.curEnd);
+          const changed = nextStartStr !== formatResizeTime(finished.origStart)
+            || nextEndStr !== formatResizeTime(finished.origEnd);
+
+          if (shouldCommit && changed) {
+            eventEl.setAttribute('data-start-min', String(finished.curStart));
+            eventEl.setAttribute('data-end-min', String(finished.curEnd));
+            clearResizeModeUI(containerEl);
+            if (typeof callbacks.onResizeTask === 'function') {
+              callbacks.onResizeTask(taskId, {
+                startTime: nextStartStr,
+                endTime: nextEndStr
+              });
+            }
+          } else {
+            applyVisualRange(finished.origStart, finished.origEnd, null);
+          }
+        };
+
+        handleEl.addEventListener('pointerup', (e) => endDrag(e, true));
+        handleEl.addEventListener('pointercancel', (e) => endDrag(e, false));
+      });
+    });
+
+    // 終日の空き枠タップ → 終日タスク新規作成（伸縮モード中は解除のみ）
     containerEl.querySelectorAll('[data-vcal-allday-date]').forEach((cell) => {
       cell.addEventListener('click', (e) => {
         if (e.target.closest('[data-vcal-task-id]')) return;
+        if (consumeSuppressClick()) return;
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
         const dueDate = cell.getAttribute('data-vcal-allday-date');
         if (dueDate) callbacks.onSelectEmptySlot({ dueDate });
       });
     });
 
-    // 時間グリッドの空き枠タップ → 30分単位で1時間枠の新規作成
+    // 時間グリッドの空き枠タップ → 30分単位で1時間枠の新規作成（伸縮モード中は解除のみ）
     containerEl.querySelectorAll('[data-vcal-date]').forEach((colEl) => {
       colEl.addEventListener('click', (e) => {
         if (e.target.closest('[data-vcal-task-id]')) return;
+        if (consumeSuppressClick()) return;
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
         const rect = colEl.getBoundingClientRect();
         if (rect.height <= 0) return;
         const yRatio = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));

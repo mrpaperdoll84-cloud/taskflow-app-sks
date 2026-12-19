@@ -2465,11 +2465,6 @@ button:disabled {
     color: #f8fafc;
   }
 
-  .fab-pill-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #ffffff;
-  }
-
   .fab-primary-stack {
     flex: 1;
     display: flex;
@@ -3729,6 +3724,7 @@ button:disabled {
 #task-detail-modal .detail-priority-menu-up {
   top: auto;
   bottom: calc(100% + 6px);
+  left: auto;
   right: 0;
   transform-origin: bottom right;
 }
@@ -5214,7 +5210,15 @@ button:disabled {
   background: transparent;
 }
 
-.fab-dock .fab-popover,
+.fab-dock:has(.fab-popover:not(.hidden)) {
+  z-index: 45;
+}
+
+.fab-dock .fab-popover {
+  position: relative;
+  z-index: 3;
+}
+
 .fab-dock .fab-row {
   position: relative;
   z-index: 2;
@@ -5248,5 +5252,212 @@ button:disabled {
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+/* タスクカード長押しによる時間伸縮（上下「・」ハンドル） */
+.vcal-event {
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.vcal-event.is-resize-mode {
+  overflow: visible;
+  z-index: 30;
+  box-shadow: 0 0 0 2px var(--indigo), 0 6px 18px rgba(15, 23, 42, 0.16);
+}
+
+.vcal-event.is-resizing {
+  z-index: 35;
+  opacity: 0.96;
+}
+
+.vcal-resize-handle {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24px;
+  touch-action: none;
+  cursor: ns-resize;
+  z-index: 5;
+}
+
+.vcal-event.is-resize-mode .vcal-resize-handle {
+  display: block;
+}
+
+.vcal-resize-handle-top {
+  top: -18px;
+}
+
+.vcal-resize-handle-bottom {
+  bottom: -18px;
+}
+
+/* 見た目は小さな丸ドット、当たり判定は上下24pxの透明領域で掴みやすく分離 */
+.vcal-resize-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--indigo);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+
+.vcal-resize-handle-top::after {
+  bottom: 6px;
+  transform: translate(-50%, 50%);
+}
+
+.vcal-resize-handle-bottom::after {
+  top: 6px;
+  transform: translate(-50%, -50%);
+}
+
+/* ドラッグ中の現在時刻プレビュー */
+.vcal-resize-badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--text-primary);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.vcal-resize-badge.is-badge-bottom {
+  bottom: auto;
+  top: calc(100% + 12px);
+}
+
+.vcal-day-col:first-child .vcal-resize-badge {
+  left: 0;
+  transform: none;
+}
+
+.vcal-day-col:last-child .vcal-resize-badge {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* タスクカード長押しドラッグによる日程・時間移動 */
+.vcal-days-grid {
+  position: relative;
+}
+
+.vcal-scroll-area.is-event-dragging {
+  touch-action: none;
+}
+
+.vcal-event.is-move-ready,
+.vcal-event.is-move-ready:active:not(:disabled) {
+  z-index: 32;
+  opacity: 0.96;
+  transform: scale(1.02);
+  box-shadow: 0 0 0 2px var(--indigo), 0 8px 20px rgba(15, 23, 42, 0.2);
+}
+
+.vcal-event.is-move-origin {
+  opacity: 0.35;
+  border-style: dashed;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.vcal-event-ghost {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  border-left-width: 3px;
+  text-align: left;
+  overflow: visible;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px var(--indigo), 0 10px 26px rgba(15, 23, 42, 0.24);
+  opacity: 0.95;
+}
+
+.vcal-event-ghost.is-waiting {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.vcal-event-ghost.is-completed {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.vcal-event-ghost.is-compact {
+  justify-content: center;
+  padding: 1px 4px;
+}
+
+.vcal-event-ghost.is-compact .vcal-event-title {
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+}
+
+.vcal-event-ghost.is-tiny {
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.vcal-event-ghost.is-tiny .vcal-event-title {
+  font-size: 10px;
+  line-height: 1.15;
+  -webkit-line-clamp: 1;
+  white-space: nowrap;
+}
+
+.vcal-event-ghost .vcal-resize-badge {
+  bottom: calc(100% + 6px);
+}
+
+.vcal-event-ghost .vcal-resize-badge.is-badge-bottom {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+.vcal-event-ghost .vcal-resize-badge.is-edge-left {
+  left: 0;
+  transform: none;
+}
+
+.vcal-event-ghost .vcal-resize-badge.is-edge-right {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.vcal-day-col.is-drop-target {
+  background: rgba(79, 70, 229, 0.08);
+}
+
+@media (max-width: 899px) {
+  .vcal-scroll-area.is-fit-width .vcal-event-ghost {
+    padding-left: 2px;
+    padding-right: 2px;
   }
 }

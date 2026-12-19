@@ -635,6 +635,58 @@
       },
       onSelectEmptySlot: (slot) => {
         openDetailModal(null, slot);
+      },
+      onResizeTask: (taskId, { startTime, endTime }) => {
+        const task = State.getState().tasks.find((t) => t.id === taskId);
+        if (!task || !task.dueDate || task.isAllDay) return;
+        if (!startTime || !endTime) return;
+
+        const startMin = timeToMinutes(startTime);
+        const endMin = timeToMinutes(endTime);
+        if (startMin === null || endMin === null || endMin <= startMin) return;
+        if (task.startTime === startTime && task.endTime === endTime) return;
+
+        State.updateTask(taskId, {
+          isAllDay: false,
+          startTime,
+          endTime
+        });
+      },
+      onMoveTask: (taskId, { dueDate, isAllDay, startTime, endTime }) => {
+        const task = State.getState().tasks.find((t) => t.id === taskId);
+        if (!task || !dueDate) return;
+
+        if (isAllDay) {
+          const alreadyAllDay = Boolean(task.isAllDay) || !task.startTime;
+          if (task.dueDate === dueDate && alreadyAllDay) return;
+          State.updateTask(taskId, {
+            dueDate,
+            isAllDay: true,
+            startTime: null,
+            endTime: null
+          });
+          return;
+        }
+
+        if (!startTime || !endTime) return;
+        const startMin = timeToMinutes(startTime);
+        const endMin = timeToMinutes(endTime);
+        if (startMin === null || endMin === null || endMin <= startMin) return;
+        if (
+          task.dueDate === dueDate
+          && !task.isAllDay
+          && task.startTime === startTime
+          && task.endTime === endTime
+        ) {
+          return;
+        }
+
+        State.updateTask(taskId, {
+          dueDate,
+          isAllDay: false,
+          startTime,
+          endTime
+        });
       }
     });
   }
@@ -1858,6 +1910,7 @@ function renderTaskCard(task, state, isSimple) {
     });
 
     el.toggleCalendarViewBtn?.addEventListener('click', () => {
+      el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
       if (isCalendarView) {
         Calendar.saveScrollPosition(el.calendarViewSection);
         Calendar.stopNowUpdater();
@@ -1908,6 +1961,10 @@ function renderTaskCard(task, state, isSimple) {
           swipeTracking = false;
           return;
         }
+        if (e.target?.closest?.('.vcal-resize-handle, .vcal-event.is-resize-mode, .vcal-event.is-move-ready, .vcal-event.is-move-origin')) {
+          swipeTracking = false;
+          return;
+        }
         swipeStartX = e.touches[0].clientX;
         swipeStartY = e.touches[0].clientY;
         swipeTracking = true;
@@ -1919,6 +1976,9 @@ function renderTaskCard(task, state, isSimple) {
           return;
         }
         swipeTracking = false;
+        if (el.calendarViewSection.querySelector('.vcal-scroll-area.is-event-dragging, .vcal-event.is-move-ready, .vcal-event.is-resizing')) {
+          return;
+        }
 
         const dx = e.changedTouches[0].clientX - swipeStartX;
         const dy = e.changedTouches[0].clientY - swipeStartY;
@@ -1934,12 +1994,7 @@ function renderTaskCard(task, state, isSimple) {
         swipeTracking = false;
       }, { passive: true });
     }
-    el.calNextBtn?.addEventListener('click', () => {
-      const state = State.getState();
-      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, 1);
-      renderAll();
-    });
-    
+
     el.headerDetailAddBtn.addEventListener('click', () => openDetailModal(null));
     el.bannerBackupNowBtn.addEventListener('click', () => {
       State.performBackupExport();
