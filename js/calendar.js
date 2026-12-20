@@ -498,7 +498,7 @@
       let label = '';
       if (h > 0) {
         if (!compactHours || (h >= EARLY_END_HOUR && h <= LATE_START_HOUR) || h === 2 || h === 4 || h === 22) {
-          label = `${h}:00`;
+          label = `${h}`;
         }
       }
       if (!label) continue;
@@ -923,7 +923,7 @@
       }
       const scrollRect = scrollAreaEl.getBoundingClientRect();
       const stickyBottom = getStickyBottom();
-      const leftEdge = scrollRect.left + 44;
+      const leftEdge = scrollRect.left + 32;
 
       let scrollDy = 0;
       let scrollDx = 0;

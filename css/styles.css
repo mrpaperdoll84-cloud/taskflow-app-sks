@@ -4607,7 +4607,7 @@ button:disabled {
 
 @media (max-width: 899px) {
   .vcal-inner {
-    min-width: calc(44px + var(--cal-days, 7) * 76px);
+    min-width: calc(32px + var(--cal-days, 7) * 76px);
   }
 }
 
@@ -4629,7 +4629,7 @@ button:disabled {
 .vcal-corner-cell,
 .vcal-allday-label,
 .vcal-time-axis {
-  width: 44px;
+  width: 32px;
   flex-shrink: 0;
   position: sticky;
   left: 0;
