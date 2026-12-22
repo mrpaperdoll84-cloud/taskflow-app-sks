@@ -1009,7 +1009,7 @@ button:disabled {
 .task-check-btn {
     width: 22px;
     height: 22px;
-    border-radius: 50%;
+    border-radius: 6px;
     border: 2px solid #cbd5e1;
     background: #ffffff;
     display: grid;
@@ -5484,4 +5484,117 @@ button:disabled {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
   pointer-events: none;
   z-index: 45;
+}
+
+/* =========================================================
+   カレンダー タスクカード左端の完了チェックボタン
+   ========================================================= */
+.vcal-allday-chip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.vcal-allday-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vcal-event {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 3px;
+}
+
+.vcal-event.is-compact,
+.vcal-event.is-tiny {
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.vcal-event-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.vcal-check-btn {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1.5px solid currentColor;
+  background: rgba(255, 255, 255, 0.72);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+/* 見た目を小さく保ちつつ、文字領域を大きく潰さない範囲で押しやすさを補助 */
+.vcal-check-btn::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.vcal-allday-chip .vcal-check-btn,
+.vcal-event.is-compact .vcal-check-btn,
+.vcal-event.is-tiny .vcal-check-btn {
+  margin-top: 0;
+  align-self: center;
+}
+
+.vcal-check-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.vcal-check-btn.is-checked {
+  background: currentColor;
+  border-color: currentColor;
+}
+
+.vcal-check-btn.is-checked svg {
+  color: #ffffff;
+  stroke: #ffffff;
+}
+
+@media (max-width: 899px) {
+  .vcal-scroll-area.is-fit-width .vcal-allday-chip,
+  .vcal-scroll-area.is-fit-width .vcal-event {
+    gap: 2px;
+  }
+
+  .vcal-scroll-area.is-fit-width .vcal-check-btn {
+    width: 11px;
+    height: 11px;
+    border-width: 1.25px;
+  }
+
+  .vcal-scroll-area.is-fit-width .vcal-check-btn svg {
+    width: 7px;
+    height: 7px;
+  }
+
+  .vcal-scroll-area.is-fit-width .vcal-check-btn::before {
+    inset: -3px;
+  }
 }

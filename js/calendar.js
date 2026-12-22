@@ -473,14 +473,27 @@
           task.completed ? 'is-completed' : '',
           task.isWaiting ? 'is-waiting' : ''
         ].filter(Boolean).join(' ');
-        return `
+        const checkBtnHtml = `
           <button
             type="button"
+            class="vcal-check-btn${task.completed ? ' is-checked' : ''}"
+            data-vcal-check-task-id="${escapeHtml(task.id)}"
+            aria-label="${task.completed ? '未完了に戻す' : '完了にする'}"
+            aria-pressed="${task.completed ? 'true' : 'false'}"
+          >${task.completed ? '<svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}</button>
+        `;
+        return `
+          <div
+            role="button"
+            tabindex="0"
             class="${chipClasses}"
             data-vcal-task-id="${escapeHtml(task.id)}"
             style="background:${style.bg};border-color:${style.border};color:${style.text};"
             title="${escapeHtml(task.title)}"
-          >${escapeHtml(task.title)}</button>
+          >
+            ${checkBtnHtml}
+            <span class="vcal-allday-title">${escapeHtml(task.title)}</span>
+          </div>
         `;
       }).join('');
 
@@ -601,8 +614,17 @@
             title="${escapeHtml(task.title)} (${escapeHtml(timeLabel)})"
           >
             <span class="vcal-resize-handle vcal-resize-handle-top" data-resize-edge="start" aria-hidden="true"></span>
-            <span class="vcal-event-title">${escapeHtml(task.title)}</span>
-            ${heightPx >= 36 ? `<span class="vcal-event-time">${escapeHtml(timeLabel)}</span>` : ''}
+            <button
+              type="button"
+              class="vcal-check-btn${task.completed ? ' is-checked' : ''}"
+              data-vcal-check-task-id="${escapeHtml(task.id)}"
+              aria-label="${task.completed ? '未完了に戻す' : '完了にする'}"
+              aria-pressed="${task.completed ? 'true' : 'false'}"
+            >${task.completed ? '<svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}</button>
+            <div class="vcal-event-content">
+              <span class="vcal-event-title">${escapeHtml(task.title)}</span>
+              ${heightPx >= 36 ? `<span class="vcal-event-time">${escapeHtml(timeLabel)}</span>` : ''}
+            </div>
             <span class="vcal-resize-handle vcal-resize-handle-bottom" data-resize-edge="end" aria-hidden="true"></span>
           </div>
         `;
@@ -1007,7 +1029,7 @@
         pointerOffsetY = Math.max(0, Math.min(eventRect.height, pressInfo.lastY - eventRect.top));
       }
 
-      const titleEl = eventEl.querySelector('.vcal-event-title');
+      const titleEl = eventEl.querySelector('.vcal-event-title, .vcal-allday-title');
       const taskTitle = titleEl ? titleEl.textContent : (eventEl.textContent || '').trim();
 
       const drag = {
@@ -1174,6 +1196,7 @@
 
       btn.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('.vcal-check-btn')) return;
         cancelLongPress();
         if (activeMoveDrag) cleanupMoveDrag();
         longPressState = {
@@ -1224,6 +1247,7 @@
 
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (e.target.closest('.vcal-check-btn')) return;
         if (activeMoveDrag) return;
         if (consumeSuppressClick()) return;
         if (activeResizeTaskId) {
@@ -1231,6 +1255,18 @@
           return;
         }
         callbacks.onSelectTask(taskId);
+      });
+
+      btn.addEventListener('keydown', (e) => {
+        if (e.target !== btn) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (activeResizeTaskId) {
+            clearResizeModeUI(containerEl);
+            return;
+          }
+          callbacks.onSelectTask(taskId);
+        }
       });
     });
 
@@ -1273,7 +1309,7 @@
 
       eventEl.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        if (e.target.closest('.vcal-resize-handle')) return;
+        if (e.target.closest('.vcal-resize-handle, .vcal-check-btn')) return;
         if (activeResizeTaskId === taskId) return;
 
         cancelLongPress();
@@ -1330,7 +1366,7 @@
 
       eventEl.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (e.target.closest('.vcal-resize-handle')) return;
+        if (e.target.closest('.vcal-resize-handle, .vcal-check-btn')) return;
         if (activeMoveDrag) return;
         if (consumeSuppressClick()) return;
         if (activeResizeTaskId) {
@@ -1483,6 +1519,37 @@
 
         handleEl.addEventListener('pointerup', (e) => endDrag(e, true));
         handleEl.addEventListener('pointercancel', (e) => endDrag(e, false));
+      });
+    });
+
+    // 終日チップ・時間指定カード左端の完了チェックボタン
+    containerEl.querySelectorAll('.vcal-check-btn').forEach((checkBtn) => {
+      const taskId = checkBtn.getAttribute('data-vcal-check-task-id');
+      if (!taskId) return;
+
+      checkBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        cancelLongPress();
+      });
+
+      ['touchstart', 'touchend', 'touchcancel'].forEach((type) => {
+        checkBtn.addEventListener(type, (e) => {
+          e.stopPropagation();
+        }, { passive: true });
+      });
+
+      checkBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeMoveDrag) return;
+        if (consumeSuppressClick()) return;
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
+        if (typeof callbacks.onToggleComplete === 'function') {
+          callbacks.onToggleComplete(taskId);
+        }
       });
     });
 

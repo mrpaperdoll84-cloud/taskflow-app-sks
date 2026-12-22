@@ -633,6 +633,20 @@
       onSelectTask: (taskId) => {
         openDetailModal(taskId);
       },
+      onToggleComplete: (taskId) => {
+        const res = State.toggleTaskCompletion(taskId);
+        if (res) {
+          const msg = res.completed
+            ? (res.generatedNextTask ? 'タスクを完了し、次回分を作成しました' : 'タスクを完了しました')
+            : 'タスクを未完了に戻しました';
+          showToast(msg, {
+            undoAction: () => {
+              State.undoLastCompletion();
+              showToast('操作を取り消しました', { duration: 1200 });
+            }
+          });
+        }
+      },
       onSelectEmptySlot: (slot) => {
         openDetailModal(null, slot);
       },
@@ -1964,7 +1978,7 @@ function renderTaskCard(task, state, isSimple) {
           swipeTracking = false;
           return;
         }
-        if (e.target?.closest?.('.vcal-resize-handle, .vcal-event.is-resize-mode, .vcal-event.is-move-ready, .vcal-event.is-move-origin')) {
+        if (e.target?.closest?.('.vcal-resize-handle, .vcal-check-btn, .vcal-event.is-resize-mode, .vcal-event.is-move-ready, .vcal-event.is-move-origin')) {
           swipeTracking = false;
           return;
         }
@@ -2021,7 +2035,7 @@ function renderTaskCard(task, state, isSimple) {
           showToast(msg, {
             undoAction: () => {
               State.undoLastCompletion();
-              showToast('操作を取り消しました');
+              showToast('操作を取り消しました', { duration: 1200 });
             }
           });
         }
