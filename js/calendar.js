@@ -53,6 +53,13 @@
     return minutesToTime(Math.max(0, Math.min(TOTAL_MINUTES - 1, Math.round(min))));
   }
 
+  function formatAxisTime(min) {
+    const clamped = Math.max(0, Math.min(TOTAL_MINUTES - 1, Math.round(min)));
+    const h = Math.floor(clamped / 60);
+    const m = clamped % 60;
+    return `${h}:${String(m).padStart(2, '0')}`;
+  }
+
   function clearResizeModeUI(containerEl) {
     activeResizeTaskId = null;
     if (!containerEl) return;
@@ -637,6 +644,7 @@
 
     const scrollAreaEl = containerEl.querySelector('.vcal-scroll-area');
     const daysGridEl = containerEl.querySelector('.vcal-days-grid');
+    const timeAxisEl = containerEl.querySelector('.vcal-time-axis');
     const stickyTopEl = containerEl.querySelector('.vcal-sticky-top');
     const dayColEls = Array.from(containerEl.querySelectorAll('.vcal-day-col'));
     const allDayCellEls = Array.from(containerEl.querySelectorAll('.vcal-allday-cell'));
@@ -711,6 +719,7 @@
       scrollAreaEl?.classList.remove('is-event-dragging');
       if (drag.ghostEl) drag.ghostEl.remove();
       if (drag.allDayGhostEl) drag.allDayGhostEl.remove();
+      if (drag.axisTimeEl) drag.axisTimeEl.remove();
       clearDropHighlights();
     };
 
@@ -757,6 +766,14 @@
       drag.ghostEl = ghost;
       drag.ghostTimeEl = timeSpan;
       drag.ghostBadgeEl = badge;
+    };
+
+    const ensureAxisTimeEl = (drag) => {
+      if (drag.axisTimeEl || !timeAxisEl) return;
+      const label = document.createElement('div');
+      label.className = 'vcal-axis-drag-time';
+      timeAxisEl.appendChild(label);
+      drag.axisTimeEl = label;
     };
 
     const ensureAllDayGhostEl = (drag) => {
@@ -830,6 +847,7 @@
         clearDropHighlights();
         targetAllDayCell.classList.add('is-drop-target');
         if (drag.ghostEl) drag.ghostEl.style.display = 'none';
+        if (drag.axisTimeEl) drag.axisTimeEl.style.display = 'none';
 
         ensureAllDayGhostEl(drag);
         const cellRect = targetAllDayCell.getBoundingClientRect();
@@ -906,13 +924,13 @@
         drag.ghostTimeEl.textContent = timeText;
       }
       if (drag.ghostBadgeEl) {
-        const badgeText = targetDate !== drag.origDate
-          ? `${formatShortDayLabel(targetDate)} ${timeText}`
-          : timeText;
-        drag.ghostBadgeEl.textContent = badgeText;
-        drag.ghostBadgeEl.classList.toggle('is-badge-bottom', topPx < 28);
-        drag.ghostBadgeEl.classList.toggle('is-edge-left', colIndex === 0);
-        drag.ghostBadgeEl.classList.toggle('is-edge-right', colIndex === dayColEls.length - 1);
+        drag.ghostBadgeEl.style.display = 'none';
+      }
+      ensureAxisTimeEl(drag);
+      if (drag.axisTimeEl) {
+        drag.axisTimeEl.style.display = '';
+        drag.axisTimeEl.style.top = `${topPx}px`;
+        drag.axisTimeEl.textContent = formatAxisTime(curStart);
       }
     };
 
@@ -1015,6 +1033,7 @@
         ghostEl: null,
         ghostTimeEl: null,
         ghostBadgeEl: null,
+        axisTimeEl: null,
         allDayGhostEl: null,
         allDayGhostBadgeEl: null,
         autoScrollRafId: null

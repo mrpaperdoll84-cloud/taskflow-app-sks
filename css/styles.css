@@ -5461,3 +5461,22 @@ button:disabled {
     padding-right: 2px;
   }
 }
+
+/* タスクカード長押し移動中の左端時間軸（15分単位）プレビュー */
+.vcal-time-axis .vcal-axis-drag-time {
+  position: absolute;
+  left: 1px;
+  transform: translateY(-50%);
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: var(--indigo);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
+  pointer-events: none;
+  z-index: 45;
+}
