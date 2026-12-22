@@ -636,6 +636,9 @@
       onSelectEmptySlot: (slot) => {
         openDetailModal(null, slot);
       },
+      onMoveDragStart: () => {
+        el.sortGroupPopover?.classList.add('hidden');
+      },
       onResizeTask: (taskId, { startTime, endTime }) => {
         const task = State.getState().tasks.find((t) => t.id === taskId);
         if (!task || !task.dueDate || task.isAllDay) return;
@@ -2091,6 +2094,20 @@ function renderTaskCard(task, state, isSimple) {
     el.toggleHideWeekends?.addEventListener('change', (e) => {
       State.updateSettings({ hideWeekends: !e.target.checked });
     });
+
+    document.addEventListener('click', (e) => {
+      if (!isCalendarView || el.sortGroupPopover.classList.contains('hidden')) return;
+      if (el.sortGroupPopover.contains(e.target) || el.toggleSortGroupBtn.contains(e.target)) {
+        return;
+      }
+      if (e.target.closest?.('.vcal-event, .vcal-allday-chip')) {
+        el.sortGroupPopover.classList.add('hidden');
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      el.sortGroupPopover.classList.add('hidden');
+    }, true);
 
     document.addEventListener('click', (e) => {
       if (!el.sortGroupPopover.classList.contains('hidden')

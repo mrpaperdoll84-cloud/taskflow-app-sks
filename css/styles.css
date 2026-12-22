@@ -5210,6 +5210,11 @@ button:disabled {
   background: transparent;
 }
 
+/* カレンダー表示中は透明な層を透過させ、タスクのタップ・長押し移動を受け付ける */
+.fab-dock:has(.fab-popover.is-calendar-mode:not(.hidden))::before {
+  pointer-events: none;
+}
+
 .fab-dock:has(.fab-popover:not(.hidden)) {
   z-index: 45;
 }

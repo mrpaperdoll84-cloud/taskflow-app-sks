@@ -1054,6 +1054,9 @@
           drag.hasMoved = true;
           drag.eventEl.classList.remove('is-move-ready');
           drag.eventEl.classList.add('is-move-origin');
+          if (typeof callbacks.onMoveDragStart === 'function') {
+            callbacks.onMoveDragStart(taskId);
+          }
         }
 
         updateMovePosition(drag, e.clientX, e.clientY);
