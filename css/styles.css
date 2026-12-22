@@ -4712,12 +4712,33 @@ button:disabled {
 
 .vcal-allday-label {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
   font-size: 10px;
   font-weight: 700;
   color: var(--text-muted);
   padding: 4px 2px;
+  border-top: none;
+  border-bottom: none;
+  border-left: none;
+  line-height: 1.1;
+}
+
+.vcal-allday-label.is-toggleable {
+  cursor: pointer;
+  color: var(--indigo-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vcal-allday-label.is-toggleable:hover {
+  background: rgba(238, 242, 255, 0.7);
+}
+
+.vcal-allday-toggle-icon {
+  font-size: 9px;
+  line-height: 1;
 }
 
 .vcal-allday-cell {
@@ -4730,6 +4751,11 @@ button:disabled {
   gap: 2px;
   border-right: 1px solid var(--border-subtle);
   cursor: pointer;
+}
+
+.vcal-allday-row.is-expanded .vcal-allday-cell {
+  max-height: none;
+  overflow-y: visible;
 }
 
 .vcal-allday-cell.is-weekend {

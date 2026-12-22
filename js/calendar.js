@@ -35,6 +35,7 @@
   let activeResizeTaskId = null;
   let activeLongPressTimer = null;
   let activeMoveCleanup = null;
+  let isAllDayExpanded = false;
 
   function clearLongPressTimer() {
     if (activeLongPressTimer !== null) {
@@ -429,6 +430,13 @@
       activeResizeTaskId = null;
     }
 
+    let maxAllDayCount = 0;
+    allDayMap.forEach((items) => {
+      if (items.length > maxAllDayCount) maxAllDayCount = items.length;
+    });
+    const hasOverflowAllDay = maxAllDayCount > 4;
+    const isAllDayRowExpanded = hasOverflowAllDay && isAllDayExpanded;
+
     // 曜日ヘッダー
     const dayHeadersHtml = dates.map((dateStr, index) => {
       const d = parseDateStr(dateStr);
@@ -651,8 +659,10 @@
               <div class="vcal-corner-cell"></div>
               <div class="vcal-days-header-grid">${dayHeadersHtml}</div>
             </div>
-            <div class="vcal-allday-row">
-              <div class="vcal-allday-label">終日</div>
+            <div class="vcal-allday-row${isAllDayRowExpanded ? ' is-expanded' : ''}">
+              ${hasOverflowAllDay
+                ? `<button type="button" class="vcal-allday-label is-toggleable" aria-expanded="${isAllDayRowExpanded ? 'true' : 'false'}" aria-label="${isAllDayRowExpanded ? '終日タスクを折りたたむ' : '終日タスクをすべて表示'}"><span>終日</span><span class="vcal-allday-toggle-icon" aria-hidden="true">${isAllDayRowExpanded ? '▴' : '▾'}</span></button>`
+                : '<div class="vcal-allday-label">終日</div>'}
               <div class="vcal-allday-grid">${allDayCellsHtml}</div>
             </div>
           </div>
@@ -670,7 +680,35 @@
     const stickyTopEl = containerEl.querySelector('.vcal-sticky-top');
     const dayColEls = Array.from(containerEl.querySelectorAll('.vcal-day-col'));
     const allDayCellEls = Array.from(containerEl.querySelectorAll('.vcal-allday-cell'));
+    const allDayRowEl = containerEl.querySelector('.vcal-allday-row');
+    const allDayToggleBtnEl = containerEl.querySelector('.vcal-allday-label.is-toggleable');
     let longPressState = null;
+
+    const setAllDayExpandedUI = (expanded) => {
+      isAllDayExpanded = Boolean(expanded);
+      if (allDayRowEl) {
+        allDayRowEl.classList.toggle('is-expanded', hasOverflowAllDay && isAllDayExpanded);
+      }
+      if (allDayToggleBtnEl) {
+        allDayToggleBtnEl.setAttribute('aria-expanded', isAllDayExpanded ? 'true' : 'false');
+        allDayToggleBtnEl.setAttribute(
+          'aria-label',
+          isAllDayExpanded ? '終日タスクを折りたたむ' : '終日タスクをすべて表示'
+        );
+        const iconEl = allDayToggleBtnEl.querySelector('.vcal-allday-toggle-icon');
+        if (iconEl) iconEl.textContent = isAllDayExpanded ? '▴' : '▾';
+      }
+    };
+
+    allDayToggleBtnEl?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeResizeTaskId) {
+        clearResizeModeUI(containerEl);
+        return;
+      }
+      setAllDayExpandedUI(!isAllDayExpanded);
+    });
     let activeMoveDrag = null;
     let suppressNextClick = false;
     let suppressClearTimer = null;
@@ -906,6 +944,9 @@
       }
 
       drag.curMode = 'timed';
+      if (!drag.allowUpAutoScroll && clientY > stickyBottom + AUTO_SCROLL_EDGE_Y) {
+        drag.allowUpAutoScroll = true;
+      }
       if (drag.allDayGhostEl) drag.allDayGhostEl.style.display = 'none';
 
       const newTopPx = clientY - drag.pointerOffsetY - rect.top;
@@ -969,7 +1010,7 @@
       let scrollDx = 0;
 
       if (drag.curMode !== 'allday') {
-        if (drag.lastClientY < stickyBottom + AUTO_SCROLL_EDGE_Y) {
+        if (drag.allowUpAutoScroll && drag.lastClientY < stickyBottom + AUTO_SCROLL_EDGE_Y) {
           scrollDy = -AUTO_SCROLL_SPEED;
         } else if (drag.lastClientY > scrollRect.bottom - AUTO_SCROLL_EDGE_Y) {
           scrollDy = AUTO_SCROLL_SPEED;
@@ -1058,7 +1099,8 @@
         axisTimeEl: null,
         allDayGhostEl: null,
         allDayGhostBadgeEl: null,
-        autoScrollRafId: null
+        autoScrollRafId: null,
+        allowUpAutoScroll: !origIsAllDay
       };
 
       drag.onPointerMove = (e) => {
@@ -1076,6 +1118,9 @@
           drag.hasMoved = true;
           drag.eventEl.classList.remove('is-move-ready');
           drag.eventEl.classList.add('is-move-origin');
+          if (drag.origIsAllDay && isAllDayExpanded) {
+            setAllDayExpandedUI(false);
+          }
           if (typeof callbacks.onMoveDragStart === 'function') {
             callbacks.onMoveDragStart(taskId);
           }
