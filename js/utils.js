@@ -176,6 +176,25 @@
       }
     }
 
+    // 1.5. M/D（例: 12/23、1/15、１／１５）
+    const slashMatch = normalized.match(/(?<![\d\/／])(\d{1,2})[\/／](\d{1,2})(?![\d\/／])の?/);
+    if (slashMatch) {
+      const m = Number(slashMatch[1]);
+      const d = Number(slashMatch[2]);
+      let candidate = buildValidDateStr(todayYear, m, d);
+      if (candidate && candidate < todayStr) {
+        candidate = buildValidDateStr(todayYear + 1, m, d);
+      }
+      if (candidate) {
+        const rawMatch = text.slice(slashMatch.index, slashMatch.index + slashMatch[0].length);
+        return {
+          dateStr: candidate,
+          label: formatShortDateWithWeekday(candidate),
+          cleanedTitle: cleanRemovedDateText(text, rawMatch)
+        };
+      }
+    }
+
     // 2. 来週＋曜日（例: 来週月曜、来週の火曜日）
     const nextWeekDowMatch = normalized.match(/来週の?([月火水木金土日])(?:曜日?|曜)の?/);
     if (nextWeekDowMatch) {
