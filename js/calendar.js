@@ -203,12 +203,12 @@
     if (dayCount === 1) {
       return addDays(weekStartStr, direction > 0 ? 1 : -1);
     }
-    return shiftCalendarDate(baseStart, direction > 0 ? dayCount : -dayCount, hideWeekends);
+    return shiftCalendarDate(baseStart, direction > 0 ? 1 : -1, hideWeekends);
   }
 
   function getNavUnitLabel(state) {
     const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
-    return (dayCount === 7 || dayCount === 'week') ? '週' : `${dayCount}日`;
+    return dayCount === 'week' ? '週' : '日';
   }
 
   function getFilterLabel() {
