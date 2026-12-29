@@ -5627,3 +5627,34 @@ button:disabled {
     border-radius: 10px;
   }
 }
+
+.reschedule-action-btn.is-date-label {
+  gap: 3px;
+}
+
+.reschedule-action-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.reschedule-action-date {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reschedule-action-btn.is-date-label.is-current .reschedule-action-date {
+  color: var(--indigo-text);
+  opacity: 0.85;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reschedule-action-btn.is-date-label:hover .reschedule-action-date {
+    color: var(--indigo-text);
+    opacity: 0.85;
+  }
+}

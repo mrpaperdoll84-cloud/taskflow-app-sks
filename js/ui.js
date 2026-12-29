@@ -1571,12 +1571,26 @@ function renderTaskCard(task, state, isSimple) {
 
     el.rescheduleDateInput.value = task.dueDate || '';
 
+    const actionDowLabels = ['日', '月', '火', '水', '木', '金', '土'];
+    const formatActionSubDate = (dateStr) => {
+      const dObj = new Date(`${dateStr}T00:00:00`);
+      return `${formatShortMonthDay(dateStr)} ${actionDowLabels[dObj.getDay()]}`;
+    };
+
     el.rescheduleModal.querySelectorAll('[data-reschedule-action]').forEach((btn) => {
       const action = btn.getAttribute('data-reschedule-action');
       const isCurrent = (action === 'today' && task.dueDate === todayStr)
         || (action === 'tomorrow' && task.dueDate === tomorrowStr)
         || (action === 'clear' && !task.dueDate);
       btn.classList.toggle('is-current', isCurrent);
+
+      if (action === 'today') {
+        btn.classList.add('is-date-label');
+        btn.innerHTML = `<span class="reschedule-action-title">今日</span><span class="reschedule-action-date">${formatActionSubDate(todayStr)}</span>`;
+      } else if (action === 'tomorrow') {
+        btn.classList.add('is-date-label');
+        btn.innerHTML = `<span class="reschedule-action-title">明日</span><span class="reschedule-action-date">${formatActionSubDate(tomorrowStr)}</span>`;
+      }
     });
 
     el.rescheduleWeekdayGrid.innerHTML = RESCHEDULE_WEEKDAYS.map(({ dow, label, cls }) => {
