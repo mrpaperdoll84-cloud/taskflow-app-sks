@@ -4840,6 +4840,10 @@ button:disabled {
   border-color: rgba(99, 102, 241, 0.32);
 }
 
+.vcal-compact-toggle-btn:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.96);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .vcal-compact-toggle-btn:hover {
     color: var(--indigo-text);

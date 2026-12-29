@@ -403,10 +403,28 @@
     }
   }
 
-  function remapScrollForCompactChange(prevCompact, nextCompact) {
+  function getCompactToggleBtnTop(target, compactHours) {
+    if (target === 'late') {
+      return compactHours
+        ? (getTotalHeight(true) - 23)
+        : (minutesToY(LATE_START_HOUR * 60, false) + 14);
+    }
+    return compactHours
+      ? 3
+      : (minutesToY(EARLY_END_HOUR * 60, false) - 36);
+  }
+
+  function remapScrollForCompactChange(prevCompact, nextCompact, anchorTarget = null) {
     if (!hasSavedScroll || savedScrollTop === null) return;
-    const anchorMin = yToMinutes(savedScrollTop, prevCompact);
-    savedScrollTop = Math.round(minutesToY(anchorMin, nextCompact));
+    if (anchorTarget === 'early' || anchorTarget === 'late') {
+      const prevBtnTop = getCompactToggleBtnTop(anchorTarget, prevCompact);
+      const nextBtnTop = getCompactToggleBtnTop(anchorTarget, nextCompact);
+      const btnOffsetInView = prevBtnTop - savedScrollTop;
+      savedScrollTop = Math.max(0, Math.round(nextBtnTop - btnOffsetInView));
+    } else {
+      const anchorMin = yToMinutes(savedScrollTop, prevCompact);
+      savedScrollTop = Math.round(minutesToY(anchorMin, nextCompact));
+    }
     skipNextPreRenderCapture = true;
   }
 
@@ -594,10 +612,8 @@
       ? '<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.5 5 6 1.5 9.5 5"></polyline><polyline points="2.5 9 6 12.5 9.5 9"></polyline></svg>'
       : '<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.5 1.8 6 5.2 9.5 1.8"></polyline><polyline points="2.5 12.2 6 8.8 9.5 12.2"></polyline></svg>';
     const compactToggleLabel = compactHours ? '早朝・深夜を展開' : '早朝・深夜を縮小';
-    const earlyBtnTop = compactHours ? 3 : (minutesToY(EARLY_END_HOUR * 60, false) - 36);
-    const lateBtnTop = compactHours
-      ? (totalHeight - 23)
-      : (minutesToY(LATE_START_HOUR * 60, false) + 14);
+    const earlyBtnTop = getCompactToggleBtnTop('early', compactHours);
+    const lateBtnTop = getCompactToggleBtnTop('late', compactHours);
     timeAxisHtml.push(
       `<button type="button" class="vcal-compact-toggle-btn${compactHours ? ' is-compact' : ''}" data-vcal-toggle-compact="early" style="top:${earlyBtnTop}px;" title="${compactToggleLabel}" aria-label="${compactToggleLabel}" aria-pressed="${compactHours ? 'true' : 'false'}">${compactToggleIcon}</button>`
     );
@@ -805,7 +821,7 @@
           return;
         }
         if (typeof callbacks.onToggleCompactHours === 'function') {
-          callbacks.onToggleCompactHours();
+          callbacks.onToggleCompactHours(btn.getAttribute('data-vcal-toggle-compact'));
         }
       });
     });

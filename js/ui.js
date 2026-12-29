@@ -686,11 +686,11 @@
         openDetailModal(taskId);
       },
       onToggleComplete,
-      onToggleCompactHours: () => {
+      onToggleCompactHours: (target) => {
         const prevCompact = Boolean(State.getState().settings.calendarCompactHours);
         const nextCompact = !prevCompact;
         Calendar.saveScrollPosition(el.calendarViewSection);
-        Calendar.remapScrollForCompactChange(prevCompact, nextCompact);
+        Calendar.remapScrollForCompactChange(prevCompact, nextCompact, target);
         State.updateSettings({ calendarCompactHours: nextCompact });
       },
       onSelectEmptySlot: (slot) => {
