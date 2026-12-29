@@ -4640,7 +4640,8 @@ button:disabled {
    表示設定ポップオーバー：リスト用・カレンダー用の出し分け
    ========================================================= */
 .fab-popover.is-calendar-mode [data-list-only],
-.fab-popover:not(.is-calendar-mode) [data-cal-only] {
+.fab-popover:not(.is-calendar-mode) [data-cal-only],
+.fab-popover.is-month-mode [data-cal-vertical-only] {
   display: none !important;
 }
 
@@ -4675,6 +4676,12 @@ button:disabled {
   background: var(--border-light);
 }
 
+.popover-cal-period-row {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 3px;
+}
+
 .popover-cal-week-btn {
   width: 100%;
   height: 32px;
@@ -4683,9 +4690,13 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   color: var(--text-secondary);
   background: transparent;
+}
+
+.popover-cal-month-btn {
+  justify-content: center;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -5744,4 +5755,335 @@ button:disabled {
 
 .reschedule-weekday-grid.is-timeline .reschedule-week-divider {
   flex: 0 0 1px;
+}
+
+/* =========================================================
+   月カレンダービュー（ミニマル月グリッド＋選択日アジェンダ）
+   ========================================================= */
+.mcal-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+.mcal-grid-card {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-light);
+  padding: 6px 8px 10px;
+}
+
+.mcal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(var(--mcal-cols, 7), minmax(0, 1fr));
+  margin-bottom: 4px;
+}
+
+.mcal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 0;
+  letter-spacing: 0.02em;
+}
+
+.mcal-weekday.is-sat {
+  color: #3b82f6;
+}
+
+.mcal-weekday.is-sun {
+  color: #ef4444;
+}
+
+.mcal-days-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--mcal-cols, 7), minmax(0, 1fr));
+  gap: 2px;
+}
+
+.mcal-day-cell {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 10px;
+  padding: 6px 2px 5px;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-family: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mcal-day-cell:not(.is-selected):hover {
+    background: var(--bg-app);
+  }
+}
+
+.mcal-day-cell.is-sat:not(.is-other-month) .mcal-day-num {
+  color: #2563eb;
+}
+
+.mcal-day-cell.is-sun:not(.is-other-month) .mcal-day-num {
+  color: #dc2626;
+}
+
+.mcal-day-cell.is-other-month {
+  opacity: 0.36;
+}
+
+.mcal-day-cell.is-selected {
+  background: var(--indigo-soft);
+  border-color: rgba(79, 70, 229, 0.28);
+}
+
+.mcal-day-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.mcal-day-cell.is-today .mcal-day-num {
+  background: var(--indigo);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.mcal-dot-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 8px;
+}
+
+.mcal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.mcal-dot.is-completed {
+  opacity: 0.38;
+}
+
+.mcal-dot-more {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcal-agenda {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 12px 0;
+}
+
+.mcal-agenda-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mcal-agenda-date-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mcal-agenda-date {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcal-agenda-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--indigo-text);
+  background: var(--indigo-soft);
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.mcal-agenda-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mcal-open-day-btn {
+  appearance: none;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 8px 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mcal-open-day-btn:hover {
+    background: var(--indigo-soft);
+    color: var(--indigo-text);
+    border-color: rgba(79, 70, 229, 0.25);
+  }
+}
+
+.mcal-agenda-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+.mcal-agenda-empty {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 28px 12px;
+}
+
+.mcal-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mcal-agenda-item:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.mcal-agenda-item.is-completed {
+  opacity: 0.58;
+}
+
+.mcal-agenda-item.is-completed .mcal-agenda-title {
+  text-decoration: line-through;
+}
+
+.mcal-agenda-item.is-waiting {
+  border-style: dashed;
+}
+
+.mcal-check-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.8px solid var(--border-strong);
+  background: transparent;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.mcal-check-btn.is-checked {
+  background: var(--indigo);
+  border-color: var(--indigo);
+}
+
+.mcal-agenda-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.mcal-agenda-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcal-agenda-time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcal-agenda-time.is-allday {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+@media (max-width: 899px) {
+  .mcal-grid-card {
+    padding: 4px 6px 8px;
+  }
+
+  .mcal-day-cell {
+    min-height: 44px;
+    padding: 5px 1px 4px;
+  }
+
+  .mcal-agenda {
+    padding: 10px 10px 0;
+  }
 }

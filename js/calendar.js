@@ -128,9 +128,29 @@
   }
 
   function normalizeCalendarDays(value) {
-    if (value === 'week') return 'week';
+    if (value === 'week' || value === 'month') return value;
     const num = Number(value);
     return [1, 3, 4, 5, 7].includes(num) ? num : 7;
+  }
+
+  function getMonthStartStr(dateStr) {
+    const d = parseDateStr(dateStr) || parseDateStr(getTodayStr());
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}-01`;
+  }
+
+  function shiftMonthStr(dateStr, delta) {
+    const d = parseDateStr(dateStr) || parseDateStr(getTodayStr());
+    const next = new Date(d.getFullYear(), d.getMonth() + delta, 1, 0, 0, 0, 0);
+    const y = next.getFullYear();
+    const m = String(next.getMonth() + 1).padStart(2, '0');
+    return `${y}-${m}-01`;
+  }
+
+  function formatYearMonthTitle(dateStr) {
+    const d = parseDateStr(dateStr) || parseDateStr(getTodayStr());
+    return `${d.getFullYear()}年${d.getMonth() + 1}月`;
   }
 
   function getCalendarDates(startDateStr, dayCount, hideWeekends) {
@@ -203,6 +223,9 @@
   function getDateRangeTitle(weekStartStr, state) {
     const hideWeekends = Boolean(state?.settings?.hideWeekends);
     const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
+    if (dayCount === 'month') {
+      return formatYearMonthTitle(weekStartStr);
+    }
     const dates = getCalendarDates(weekStartStr, dayCount, hideWeekends);
     return formatDateRangeTitle(dates);
   }
@@ -230,6 +253,9 @@
   function shiftStartDate(weekStartStr, state, direction, usePageStep = false) {
     const hideWeekends = Boolean(state?.settings?.hideWeekends);
     const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
+    if (dayCount === 'month') {
+      return shiftMonthStr(weekStartStr, direction > 0 ? 1 : -1);
+    }
     const dates = getCalendarDates(weekStartStr, dayCount, hideWeekends);
     const baseStart = dates[0] || weekStartStr;
 
@@ -245,6 +271,7 @@
 
   function getNavUnitLabel(state) {
     const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
+    if (dayCount === 'month') return '月';
     return dayCount === 'week' ? '週' : '日';
   }
 
@@ -2199,14 +2226,258 @@
     return weekTasks.length;
   }
 
+  function getMonthGridWeeks(anchorDateStr, hideWeekends) {
+    const monthStartStr = getMonthStartStr(anchorDateStr);
+    const monthStart = parseDateStr(monthStartStr);
+    const targetMonth = monthStart.getMonth();
+    const targetYear = monthStart.getFullYear();
+    const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const monthEndStr = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    const gridStartStr = getMondayStr(monthStartStr);
+    const lastWeekMonStr = getMondayStr(monthEndStr);
+    const weeks = [];
+    let cursorMon = gridStartStr;
+
+    for (let w = 0; w < 6; w += 1) {
+      const row = [];
+      let hasInMonth = false;
+      const cols = hideWeekends ? 5 : 7;
+      for (let i = 0; i < cols; i += 1) {
+        const ds = addDays(cursorMon, i);
+        const d = parseDateStr(ds);
+        if (d.getMonth() === targetMonth && d.getFullYear() === targetYear) {
+          hasInMonth = true;
+        }
+        row.push({
+          dateStr: ds,
+          dayNum: d.getDate(),
+          dow: d.getDay(),
+          isOtherMonth: d.getMonth() !== targetMonth || d.getFullYear() !== targetYear
+        });
+      }
+      if (!hideWeekends || hasInMonth) {
+        weeks.push(row);
+      }
+      if (cursorMon >= lastWeekMonStr) break;
+      cursorMon = addDays(cursorMon, 7);
+    }
+
+    return { weeks, monthStartStr, targetYear, targetMonth };
+  }
+
+  function sortAgendaTasks(tasks) {
+    return [...tasks].sort((a, b) => {
+      if (a.completed !== b.completed) return a.completed ? 1 : -1;
+      const aTimed = !a.isAllDay && Boolean(a.startTime);
+      const bTimed = !b.isAllDay && Boolean(b.startTime);
+      if (aTimed && !bTimed) return -1;
+      if (!aTimed && bTimed) return 1;
+      if (aTimed && bTimed) {
+        return (timeToMinutes(a.startTime) ?? 0) - (timeToMinutes(b.startTime) ?? 0);
+      }
+      return (a.createdAt || '').localeCompare(b.createdAt || '');
+    });
+  }
+
+  function formatAgendaDateHeading(dateStr, todayStr) {
+    const d = parseDateStr(dateStr);
+    if (!d) return '';
+    const base = `${d.getMonth() + 1}月${d.getDate()}日 (${WEEKDAYS_JA[d.getDay()]})`;
+    if (dateStr === todayStr) return { text: base, tag: '今日' };
+    if (dateStr === addDays(todayStr, 1)) return { text: base, tag: '明日' };
+    if (dateStr === addDays(todayStr, -1)) return { text: base, tag: '昨日' };
+    return { text: base, tag: '' };
+  }
+
+  function renderMonthCalendar(containerEl, state, anchorDateStr, selectedDateStr, callbacks) {
+    stopNowUpdater();
+    clearLongPressTimer();
+    clearPendingCreateOpenTimer();
+    clearEdgePageTimer();
+    if (typeof activeMoveCleanup === 'function') activeMoveCleanup();
+    if (typeof activeCreateCleanup === 'function') activeCreateCleanup();
+    activeResizeTaskId = null;
+
+    const hideWeekends = Boolean(state.settings.hideWeekends);
+    const todayStr = getTodayStr();
+    const { weeks, targetYear, targetMonth } = getMonthGridWeeks(anchorDateStr, hideWeekends);
+    const dateSet = new Set();
+    weeks.forEach((row) => row.forEach((cell) => dateSet.add(cell.dateStr)));
+
+    const activeSelectedDate = (selectedDateStr && dateSet.has(selectedDateStr))
+      ? selectedDateStr
+      : (dateSet.has(todayStr) ? todayStr : `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-01`);
+
+    const monthTasks = filterTasksForWeek(state, dateSet);
+    const tasksByDate = new Map();
+    dateSet.forEach((ds) => tasksByDate.set(ds, []));
+    monthTasks.forEach((task) => {
+      if (tasksByDate.has(task.dueDate)) {
+        tasksByDate.get(task.dueDate).push(task);
+      }
+    });
+
+    const weekdayCols = hideWeekends ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 0];
+    const weekdayHeaderHtml = weekdayCols.map((dow) => {
+      const cls = [
+        'mcal-weekday',
+        dow === 6 ? 'is-sat' : '',
+        dow === 0 ? 'is-sun' : ''
+      ].filter(Boolean).join(' ');
+      return `<div class="${cls}">${WEEKDAYS_JA[dow]}</div>`;
+    }).join('');
+
+    const cellsHtml = weeks.map((row) => row.map((cell) => {
+      const dayTasks = sortAgendaTasks(tasksByDate.get(cell.dateStr) || []);
+      const isToday = cell.dateStr === todayStr;
+      const isSelected = cell.dateStr === activeSelectedDate;
+      const cellClasses = [
+        'mcal-day-cell',
+        cell.isOtherMonth ? 'is-other-month' : '',
+        isToday ? 'is-today' : '',
+        isSelected ? 'is-selected' : '',
+        cell.dow === 6 ? 'is-sat' : '',
+        cell.dow === 0 ? 'is-sun' : ''
+      ].filter(Boolean).join(' ');
+
+      const maxDots = 3;
+      const dots = dayTasks.slice(0, maxDots).map((task) => {
+        const style = callbacks.getTaskBlockStyle(task);
+        const dotColor = style.border || style.text || '#6366f1';
+        return `<span class="mcal-dot${task.completed ? ' is-completed' : ''}" style="background:${dotColor};"></span>`;
+      }).join('');
+      const moreCount = dayTasks.length - maxDots;
+      const moreHtml = moreCount > 0 ? `<span class="mcal-dot-more">+${moreCount}</span>` : '';
+
+      return `
+        <button
+          type="button"
+          class="${cellClasses}"
+          data-mcal-date="${escapeHtml(cell.dateStr)}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          aria-label="${escapeHtml(cell.dateStr)} ${dayTasks.length}件"
+        >
+          <span class="mcal-day-num">${cell.dayNum}</span>
+          <span class="mcal-dot-row" aria-hidden="true">${dots}${moreHtml}</span>
+        </button>
+      `;
+    }).join('')).join('');
+
+    const selectedTasks = sortAgendaTasks(tasksByDate.get(activeSelectedDate) || []);
+    const headingInfo = formatAgendaDateHeading(activeSelectedDate, todayStr);
+    const agendaListHtml = selectedTasks.length === 0
+      ? '<div class="mcal-agenda-empty">予定はありません</div>'
+      : selectedTasks.map((task) => {
+          const style = callbacks.getTaskBlockStyle(task);
+          const dotColor = style.border || style.text || '#6366f1';
+          const timeText = (!task.isAllDay && task.startTime)
+            ? (task.endTime ? `${task.startTime}-${task.endTime}` : task.startTime)
+            : '終日';
+          const rowClasses = [
+            'mcal-agenda-item',
+            task.completed ? 'is-completed' : '',
+            task.isWaiting ? 'is-waiting' : ''
+          ].filter(Boolean).join(' ');
+          return `
+            <div class="${rowClasses}" data-mcal-task-id="${escapeHtml(task.id)}" role="button" tabindex="0">
+              <button
+                type="button"
+                class="mcal-check-btn${task.completed ? ' is-checked' : ''}"
+                data-mcal-check-task-id="${escapeHtml(task.id)}"
+                aria-label="${task.completed ? '未完了に戻す' : '完了にする'}"
+                aria-pressed="${task.completed ? 'true' : 'false'}"
+              >${task.completed ? '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}</button>
+              <span class="mcal-agenda-dot" style="background:${dotColor};" aria-hidden="true"></span>
+              <span class="mcal-agenda-title">${escapeHtml(task.title)}</span>
+              <span class="mcal-agenda-time${timeText === '終日' ? ' is-allday' : ''}">${escapeHtml(timeText)}</span>
+            </div>
+          `;
+        }).join('');
+
+    const colCount = hideWeekends ? 5 : 7;
+    containerEl.innerHTML = `
+      <div class="mcal-wrap">
+        <div class="mcal-grid-card">
+          <div class="mcal-weekdays" style="--mcal-cols:${colCount};">${weekdayHeaderHtml}</div>
+          <div class="mcal-days-grid" style="--mcal-cols:${colCount};">${cellsHtml}</div>
+        </div>
+        <div class="mcal-agenda">
+          <div class="mcal-agenda-header">
+            <div class="mcal-agenda-date-wrap">
+              <span class="mcal-agenda-date">${escapeHtml(headingInfo.text)}</span>
+              ${headingInfo.tag ? `<span class="mcal-agenda-tag">${escapeHtml(headingInfo.tag)}</span>` : ''}
+              <span class="mcal-agenda-count">${selectedTasks.length}件</span>
+            </div>
+            <div class="mcal-agenda-actions">
+              <button type="button" class="mcal-open-day-btn" data-mcal-open-day="${escapeHtml(activeSelectedDate)}" title="この日を時間軸で開く">
+                <span>時間軸で見る</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+          <div class="mcal-agenda-list">${agendaListHtml}</div>
+        </div>
+      </div>
+    `;
+
+    containerEl.querySelectorAll('[data-mcal-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ds = btn.getAttribute('data-mcal-date');
+        if (!ds) return;
+        if (typeof callbacks.onSelectDate === 'function') {
+          callbacks.onSelectDate(ds);
+        }
+      });
+    });
+
+    containerEl.querySelector('[data-mcal-open-day]')?.addEventListener('click', (e) => {
+      const ds = e.currentTarget.getAttribute('data-mcal-open-day');
+      if (ds && typeof callbacks.onOpenDayView === 'function') {
+        callbacks.onOpenDayView(ds);
+      }
+    });
+
+    containerEl.querySelectorAll('[data-mcal-check-task-id]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const taskId = btn.getAttribute('data-mcal-check-task-id');
+        if (taskId && typeof callbacks.onToggleComplete === 'function') {
+          callbacks.onToggleComplete(taskId);
+        }
+      });
+    });
+
+    containerEl.querySelectorAll('[data-mcal-task-id]').forEach((row) => {
+      const taskId = row.getAttribute('data-mcal-task-id');
+      if (!taskId) return;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('[data-mcal-check-task-id]')) return;
+        callbacks.onSelectTask(taskId);
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.target !== row) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          callbacks.onSelectTask(taskId);
+        }
+      });
+    });
+
+    return monthTasks.length;
+  }
+
   global.TaskFlowCalendar = {
     getMondayStr,
+    getMonthStartStr,
     getDateRangeTitle,
     shiftStartDate,
     getNavUnitLabel,
     saveScrollPosition,
     remapScrollForCompactChange,
     renderVerticalCalendar,
+    renderMonthCalendar,
     stopNowUpdater
   };
 })(window);

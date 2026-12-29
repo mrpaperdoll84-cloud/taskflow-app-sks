@@ -188,26 +188,44 @@
                 <button type="button" class="seg-btn" data-cal-days="7">7日</button>
               </div>
               <div class="popover-cal-days-divider" aria-hidden="true"></div>
-              <button type="button" class="seg-btn popover-cal-week-btn" data-cal-days="week">
-                <span class="popover-cal-week-main">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                    <rect x="6" y="13" width="12" height="5" rx="1" fill="currentColor" stroke="none" opacity="0.35"></rect>
-                  </svg>
-                  <span>週</span>
-                </span>
-                <span id="cal-week-sub-label" class="popover-cal-week-sub">月曜始まり・月〜日</span>
-              </button>
+              <div class="popover-cal-period-row">
+                <button type="button" class="seg-btn popover-cal-week-btn" data-cal-days="week">
+                  <span class="popover-cal-week-main">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                      <rect x="6" y="13" width="12" height="5" rx="1" fill="currentColor" stroke="none" opacity="0.35"></rect>
+                    </svg>
+                    <span>週</span>
+                  </span>
+                  <span id="cal-week-sub-label" class="popover-cal-week-sub">月〜日</span>
+                </button>
+                <button type="button" class="seg-btn popover-cal-week-btn popover-cal-month-btn" data-cal-days="month">
+                  <span class="popover-cal-week-main">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                      <line x1="16" y1="2" x2="16" y2="6"></line>
+                      <line x1="8" y1="2" x2="8" y2="6"></line>
+                      <line x1="3" y1="10" x2="21" y2="10"></line>
+                      <rect x="6" y="13" width="3" height="2.5" rx="0.5" fill="currentColor" stroke="none" opacity="0.45"></rect>
+                      <rect x="10.5" y="13" width="3" height="2.5" rx="0.5" fill="currentColor" stroke="none" opacity="0.45"></rect>
+                      <rect x="15" y="13" width="3" height="2.5" rx="0.5" fill="currentColor" stroke="none" opacity="0.45"></rect>
+                      <rect x="6" y="16.5" width="3" height="2.5" rx="0.5" fill="currentColor" stroke="none" opacity="0.45"></rect>
+                      <rect x="10.5" y="16.5" width="3" height="2.5" rx="0.5" fill="currentColor" stroke="none" opacity="0.45"></rect>
+                    </svg>
+                    <span>月</span>
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
 
-          <div class="popover-divider" data-cal-only></div>
+          <div class="popover-divider" data-cal-only data-cal-vertical-only></div>
 
           <!-- カレンダービュー専用：早朝・深夜の縮小表示 -->
-          <div class="popover-section" data-cal-only>
+          <div class="popover-section" data-cal-only data-cal-vertical-only>
             <div class="popover-inline-row popover-cal-compact-row">
               <div class="popover-label-stack">
                 <span class="popover-row-label">早朝・深夜</span>

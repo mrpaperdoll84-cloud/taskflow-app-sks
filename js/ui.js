@@ -36,6 +36,7 @@
   let confirmCallback = null;
   let isCalendarView = false;
   let calendarWeekStart = null;
+  let calendarSelectedDate = null;
   let newTaskDraft = null;
   let detailNewInitialSnapshot = null;
   let isRestoredNewDraft = false;
@@ -618,6 +619,9 @@
   function shiftCalendarPeriod(direction, usePageStep = false) {
     const state = State.getState();
     calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, direction, usePageStep);
+    if (state.settings.calendarDays === 'month') {
+      calendarSelectedDate = null;
+    }
     renderAll();
 
     if (el.calendarViewSection) {
@@ -630,31 +634,58 @@
   function renderCalendar(state) {
     if (!el.calendarViewSection) return;
     ensureCalendarWeekStart(state);
-    Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
-      getTaskBlockStyle: (task) => {
-        const listNode = task.listId ? State.getNodeById(task.listId) : null;
-        if (listNode) {
-          return State.getColorById(listNode.colorId);
+    const getTaskBlockStyle = (task) => {
+      const listNode = task.listId ? State.getNodeById(task.listId) : null;
+      if (listNode) {
+        return State.getColorById(listNode.colorId);
+      }
+      return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
+    };
+    const onToggleComplete = (taskId) => {
+      const res = State.toggleTaskCompletion(taskId);
+      if (res) {
+        const msg = res.completed
+          ? (res.generatedNextTask ? 'タスクを完了し、次回分を作成しました' : 'タスクを完了しました')
+          : 'タスクを未完了に戻しました';
+        showToast(msg, {
+          undoAction: () => {
+            State.undoLastCompletion();
+            showToast('操作を取り消しました', { duration: 1200 });
+          }
+        });
+      }
+    };
+
+    if (state.settings.calendarDays === 'month') {
+      Calendar.renderMonthCalendar(el.calendarViewSection, state, calendarWeekStart, calendarSelectedDate, {
+        getTaskBlockStyle,
+        onSelectTask: (taskId) => {
+          openDetailModal(taskId);
+        },
+        onToggleComplete,
+        onSelectDate: (dateStr) => {
+          calendarSelectedDate = dateStr;
+          const d = dateStr.slice(0, 7);
+          if (calendarWeekStart && calendarWeekStart.slice(0, 7) !== d) {
+            calendarWeekStart = Calendar.getMonthStartStr(dateStr);
+          }
+          renderAll();
+        },
+        onOpenDayView: (dateStr) => {
+          calendarWeekStart = dateStr;
+          calendarSelectedDate = dateStr;
+          State.updateSettings({ calendarDays: 'week' });
         }
-        return { bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' };
-      },
+      });
+      return;
+    }
+
+    Calendar.renderVerticalCalendar(el.calendarViewSection, state, calendarWeekStart, {
+      getTaskBlockStyle,
       onSelectTask: (taskId) => {
         openDetailModal(taskId);
       },
-      onToggleComplete: (taskId) => {
-        const res = State.toggleTaskCompletion(taskId);
-        if (res) {
-          const msg = res.completed
-            ? (res.generatedNextTask ? 'タスクを完了し、次回分を作成しました' : 'タスクを完了しました')
-            : 'タスクを未完了に戻しました';
-          showToast(msg, {
-            undoAction: () => {
-              State.undoLastCompletion();
-              showToast('操作を取り消しました', { duration: 1200 });
-            }
-          });
-        }
-      },
+      onToggleComplete,
       onSelectEmptySlot: (slot) => {
         openDetailModal(null, slot);
       },
@@ -1049,14 +1080,15 @@ function renderTaskCard(task, state, isSimple) {
     if (el.sortGroupPopover) {
       el.sortGroupPopover.classList.toggle('is-calendar-mode', isCalendarView);
       const rawCalDays = state.settings.calendarDays;
-      const currentCalDays = rawCalDays === 'week' ? 'week' : String(Number(rawCalDays) || 7);
+      const currentCalDays = (rawCalDays === 'week' || rawCalDays === 'month') ? rawCalDays : String(Number(rawCalDays) || 7);
+      el.sortGroupPopover.classList.toggle('is-month-mode', isCalendarView && currentCalDays === 'month');
       el.sortGroupPopover.querySelectorAll('[data-cal-days]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-cal-days') === currentCalDays);
       });
       if (el.calWeekSubLabel) {
         el.calWeekSubLabel.textContent = state.settings.hideWeekends
-          ? '月曜始まり・月〜金'
-          : '月曜始まり・月〜日';
+          ? '月〜金'
+          : '月〜日';
       }
       const isCompactHours = String(Boolean(state.settings.calendarCompactHours));
       el.sortGroupPopover.querySelectorAll('[data-cal-compact]').forEach((btn) => {
@@ -2298,6 +2330,7 @@ function renderTaskCard(task, state, isSimple) {
 
     el.calTodayBtn?.addEventListener('click', () => {
       calendarWeekStart = getTodayStr();
+      calendarSelectedDate = getTodayStr();
       renderAll();
     });
 
@@ -2440,12 +2473,18 @@ function renderTaskCard(task, state, isSimple) {
       const calDaysBtn = e.target.closest('[data-cal-days]');
       if (calDaysBtn) {
         const rawNext = calDaysBtn.getAttribute('data-cal-days');
-        const nextDays = rawNext === 'week' ? 'week' : Number(rawNext);
+        const nextDays = (rawNext === 'week' || rawNext === 'month') ? rawNext : Number(rawNext);
         const rawPrev = State.getState().settings.calendarDays;
-        const prevDays = rawPrev === 'week' ? 'week' : (Number(rawPrev) || 7);
+        const prevDays = (rawPrev === 'week' || rawPrev === 'month') ? rawPrev : (Number(rawPrev) || 7);
         if (nextDays !== prevDays) {
+          if (nextDays === 'month' && prevDays !== 'month') {
+            Calendar.saveScrollPosition(el.calendarViewSection);
+          }
           if (!calendarWeekStart) {
             calendarWeekStart = getTodayStr();
+          }
+          if (nextDays === 'month' && !calendarSelectedDate) {
+            calendarSelectedDate = calendarWeekStart;
           }
           State.updateSettings({ calendarDays: nextDays });
         }
