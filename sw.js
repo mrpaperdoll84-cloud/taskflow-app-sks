@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskflow-cache-v19';
+const CACHE_NAME = 'taskflow-cache-v21';
 
 // オフラインでも動かせるように保存しておくファイル一覧
 const ASSETS_TO_CACHE = [
@@ -13,6 +13,7 @@ const ASSETS_TO_CACHE = [
   './js/storage.js',
   './js/state.js',
   './js/timeline.js',
+  './js/calendar.js',
   './js/ui.js'
 ];
 

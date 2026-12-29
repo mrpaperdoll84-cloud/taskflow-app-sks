@@ -23,6 +23,8 @@
   const AUTO_SCROLL_EDGE_Y = 48;
   const AUTO_SCROLL_EDGE_X = 36;
   const AUTO_SCROLL_SPEED = 10;
+  const EDGE_PAGE_HOLD_MS = 500;
+  const EDGE_PAGE_COOLDOWN_MS = 700;
 
   let nowIntervalId = null;
   let currentCompactHours = false;
@@ -38,6 +40,19 @@
   let activeCreateCleanup = null;
   let pendingCreateOpenTimer = null;
   let isAllDayExpanded = false;
+  let persistentMoveDrag = null;
+  let edgePageTimer = null;
+  let edgePageDirection = 0;
+  let edgePageCooldownUntil = 0;
+  let isEdgePageRendering = false;
+
+  function clearEdgePageTimer() {
+    if (edgePageTimer !== null) {
+      clearTimeout(edgePageTimer);
+      edgePageTimer = null;
+    }
+    edgePageDirection = 0;
+  }
 
   function clearPendingCreateOpenTimer() {
     if (pendingCreateOpenTimer !== null) {
@@ -416,7 +431,8 @@
     
     clearLongPressTimer();
     clearPendingCreateOpenTimer();
-    if (typeof activeMoveCleanup === 'function') {
+    clearEdgePageTimer();
+    if (!isEdgePageRendering && typeof activeMoveCleanup === 'function') {
       activeMoveCleanup();
     }
     if (typeof activeCreateCleanup === 'function') {
@@ -792,16 +808,22 @@
       if (!activeMoveDrag) return;
       const drag = activeMoveDrag;
       activeMoveDrag = null;
+      if (persistentMoveDrag === drag) persistentMoveDrag = null;
       activeMoveCleanup = null;
 
+      clearEdgePageTimer();
       stopAutoScroll(drag);
       document.removeEventListener('pointermove', drag.onPointerMove);
       document.removeEventListener('pointerup', drag.onPointerUp);
       document.removeEventListener('pointercancel', drag.onPointerCancel);
 
-      try { drag.eventEl.releasePointerCapture(drag.pointerId); } catch (_) {}
+      if (drag.captureEl) {
+        try { drag.captureEl.releasePointerCapture(drag.pointerId); } catch (_) {}
+      }
 
-      drag.eventEl.classList.remove('is-move-ready', 'is-move-origin');
+      if (drag.eventEl) {
+        drag.eventEl.classList.remove('is-move-ready', 'is-move-origin');
+      }
       scrollAreaEl?.classList.remove('is-event-dragging');
       if (drag.ghostEl) drag.ghostEl.remove();
       if (drag.allDayGhostEl) drag.allDayGhostEl.remove();
@@ -829,11 +851,11 @@
       if (drag.ghostEl || !daysGridEl) return;
       const ghost = document.createElement('div');
       ghost.className = 'vcal-event-ghost';
-      ghost.style.background = drag.eventEl.style.background;
-      ghost.style.borderColor = drag.eventEl.style.borderColor;
-      ghost.style.color = drag.eventEl.style.color;
-      if (drag.eventEl.classList.contains('is-waiting')) ghost.classList.add('is-waiting');
-      if (drag.eventEl.classList.contains('is-completed')) ghost.classList.add('is-completed');
+      ghost.style.background = drag.styleBg;
+      ghost.style.borderColor = drag.styleBorder;
+      ghost.style.color = drag.styleColor;
+      if (drag.isWaiting) ghost.classList.add('is-waiting');
+      if (drag.isCompleted) ghost.classList.add('is-completed');
 
       const titleClone = document.createElement('span');
       titleClone.className = 'vcal-event-title';
@@ -866,8 +888,8 @@
       if (drag.allDayGhostEl) return;
       const ghost = document.createElement('div');
       ghost.className = 'vcal-allday-drag-ghost';
-      if (drag.eventEl.classList.contains('is-waiting')) ghost.classList.add('is-waiting');
-      if (drag.eventEl.classList.contains('is-completed')) ghost.classList.add('is-completed');
+      if (drag.isWaiting) ghost.classList.add('is-waiting');
+      if (drag.isCompleted) ghost.classList.add('is-completed');
       ghost.style.position = 'fixed';
       ghost.style.zIndex = '9999';
       ghost.style.pointerEvents = 'none';
@@ -882,9 +904,9 @@
       ghost.style.overflow = 'visible';
       ghost.style.boxShadow = '0 6px 16px rgba(15, 23, 42, 0.22)';
       ghost.style.opacity = '0.96';
-      ghost.style.background = drag.eventEl.style.background;
-      ghost.style.borderColor = drag.eventEl.style.borderColor;
-      ghost.style.color = drag.eventEl.style.color;
+      ghost.style.background = drag.styleBg;
+      ghost.style.borderColor = drag.styleBorder;
+      ghost.style.color = drag.styleColor;
 
       const labelSpan = document.createElement('span');
       labelSpan.textContent = drag.title;
@@ -1023,6 +1045,60 @@
       }
     };
 
+    const getEdgePageDirection = (drag) => {
+      if (!scrollAreaEl) return 0;
+      const scrollRect = scrollAreaEl.getBoundingClientRect();
+      const leftEdge = scrollRect.left + 32;
+      const canScrollHoriz = scrollAreaEl.scrollWidth > scrollAreaEl.clientWidth + 1;
+
+      if (drag.lastClientX < leftEdge + AUTO_SCROLL_EDGE_X) {
+        if (!canScrollHoriz || scrollAreaEl.scrollLeft <= 1) {
+          return -1;
+        }
+        return 0;
+      }
+      if (drag.lastClientX > scrollRect.right - AUTO_SCROLL_EDGE_X) {
+        if (!canScrollHoriz || scrollAreaEl.scrollLeft >= scrollAreaEl.scrollWidth - scrollAreaEl.clientWidth - 1) {
+          return 1;
+        }
+        return 0;
+      }
+      return 0;
+    };
+
+    const scheduleEdgePageShift = (drag) => {
+      if (activeMoveDrag !== drag || !drag.hasMoved || typeof callbacks.onEdgePageShift !== 'function') {
+        clearEdgePageTimer();
+        return;
+      }
+      const dir = getEdgePageDirection(drag);
+      if (dir === 0) {
+        clearEdgePageTimer();
+        return;
+      }
+      if (edgePageTimer !== null && edgePageDirection === dir) {
+        return;
+      }
+      clearEdgePageTimer();
+      edgePageDirection = dir;
+      const cooldownRemain = Math.max(0, edgePageCooldownUntil - Date.now());
+      const delay = Math.max(EDGE_PAGE_HOLD_MS, cooldownRemain);
+      edgePageTimer = setTimeout(() => {
+        edgePageTimer = null;
+        edgePageDirection = 0;
+        if (persistentMoveDrag !== drag || !drag.hasMoved) return;
+        if (getEdgePageDirection(drag) !== dir) return;
+
+        edgePageCooldownUntil = Date.now() + EDGE_PAGE_COOLDOWN_MS;
+        isEdgePageRendering = true;
+        try {
+          callbacks.onEdgePageShift(dir);
+        } finally {
+          isEdgePageRendering = false;
+        }
+      }, delay);
+    };
+
     const stepAutoScroll = (drag) => {
       if (activeMoveDrag !== drag || !drag.hasMoved || !scrollAreaEl) {
         stopAutoScroll(drag);
@@ -1053,6 +1129,7 @@
 
       if (scrollDy === 0 && scrollDx === 0) {
         stopAutoScroll(drag);
+        scheduleEdgePageShift(drag);
         return;
       }
 
@@ -1062,10 +1139,12 @@
       if (scrollDx !== 0) scrollAreaEl.scrollLeft += scrollDx;
 
       if (scrollAreaEl.scrollTop !== prevTop || scrollAreaEl.scrollLeft !== prevLeft) {
+        clearEdgePageTimer();
         updateMovePosition(drag, drag.lastClientX, drag.lastClientY);
         drag.autoScrollRafId = requestAnimationFrame(() => stepAutoScroll(drag));
       } else {
         stopAutoScroll(drag);
+        scheduleEdgePageShift(drag);
       }
     };
 
@@ -1075,59 +1154,16 @@
       }
     };
 
-    const startMoveDrag = (eventEl, taskId, pressInfo, isAllDay = false) => {
-      const origIsAllDay = Boolean(isAllDay);
-      const origDate = origIsAllDay
-        ? eventEl.closest('[data-vcal-allday-date]')?.getAttribute('data-vcal-allday-date')
-        : eventEl.closest('[data-vcal-date]')?.getAttribute('data-vcal-date');
-      if (!origDate) return false;
-
-      let origStart = null;
-      let origEnd = null;
-      let durationMin = 60;
-      let pointerOffsetY = 0;
-
-      if (!origIsAllDay) {
-        origStart = Number(eventEl.getAttribute('data-start-min'));
-        origEnd = Number(eventEl.getAttribute('data-end-min'));
-        if (!Number.isFinite(origStart) || !Number.isFinite(origEnd)) return false;
-        const eventRect = eventEl.getBoundingClientRect();
-        durationMin = Math.max(1, origEnd - origStart);
-        pointerOffsetY = Math.max(0, Math.min(eventRect.height, pressInfo.lastY - eventRect.top));
+    const attachMoveDragListeners = (drag) => {
+      if (drag.onPointerMove) {
+        document.removeEventListener('pointermove', drag.onPointerMove);
       }
-
-      const titleEl = eventEl.querySelector('.vcal-event-title, .vcal-allday-title');
-      const taskTitle = titleEl ? titleEl.textContent : (eventEl.textContent || '').trim();
-
-      const drag = {
-        taskId,
-        title: taskTitle,
-        pointerId: pressInfo.pointerId,
-        eventEl,
-        origIsAllDay,
-        origDate,
-        origStart,
-        origEnd,
-        curMode: origIsAllDay ? 'allday' : 'timed',
-        curDate: origDate,
-        curStart: origStart,
-        curEnd: origEnd,
-        durationMin,
-        startClientX: pressInfo.lastX,
-        startClientY: pressInfo.lastY,
-        lastClientX: pressInfo.lastX,
-        lastClientY: pressInfo.lastY,
-        pointerOffsetY,
-        hasMoved: false,
-        ghostEl: null,
-        ghostTimeEl: null,
-        ghostBadgeEl: null,
-        axisTimeEl: null,
-        allDayGhostEl: null,
-        allDayGhostBadgeEl: null,
-        autoScrollRafId: null,
-        allowUpAutoScroll: !origIsAllDay
-      };
+      if (drag.onPointerUp) {
+        document.removeEventListener('pointerup', drag.onPointerUp);
+      }
+      if (drag.onPointerCancel) {
+        document.removeEventListener('pointercancel', drag.onPointerCancel);
+      }
 
       drag.onPointerMove = (e) => {
         if (activeMoveDrag !== drag || e.pointerId !== drag.pointerId) return;
@@ -1142,23 +1178,28 @@
           const dy = Math.abs(e.clientY - drag.startClientY);
           if (dx < MOVE_DRAG_THRESHOLD && dy < MOVE_DRAG_THRESHOLD) return;
           drag.hasMoved = true;
-          drag.eventEl.classList.remove('is-move-ready');
-          drag.eventEl.classList.add('is-move-origin');
+          if (drag.eventEl) {
+            drag.eventEl.classList.remove('is-move-ready');
+            drag.eventEl.classList.add('is-move-origin');
+          }
           if (drag.origIsAllDay && isAllDayExpanded) {
             setAllDayExpandedUI(false);
           }
           if (typeof callbacks.onMoveDragStart === 'function') {
-            callbacks.onMoveDragStart(taskId);
+            callbacks.onMoveDragStart(drag.taskId);
           }
         }
 
         updateMovePosition(drag, e.clientX, e.clientY);
         ensureAutoScroll(drag);
+        scheduleEdgePageShift(drag);
       };
 
       const finishDrag = (e, shouldCommit) => {
         if (activeMoveDrag !== drag || e.pointerId !== drag.pointerId) return;
         e.stopPropagation();
+        const taskId = drag.taskId;
+        const origEventEl = drag.eventEl;
         const moved = drag.hasMoved;
         const origIsAllDayVal = drag.origIsAllDay;
         const origDateVal = drag.origDate;
@@ -1176,10 +1217,10 @@
         if (!shouldCommit) return;
 
         if (!moved) {
-          if (!origIsAllDayVal) {
+          if (!origIsAllDayVal && origEventEl) {
             clearResizeModeUI(containerEl);
             activeResizeTaskId = taskId;
-            eventEl.classList.add('is-resize-mode');
+            origEventEl.classList.add('is-resize-mode');
           }
           return;
         }
@@ -1220,17 +1261,126 @@
       drag.onPointerCancel = (e) => finishDrag(e, false);
 
       activeMoveDrag = drag;
+      persistentMoveDrag = drag;
       activeMoveCleanup = cleanupMoveDrag;
-
-      eventEl.classList.add('is-move-ready');
-      scrollAreaEl?.classList.add('is-event-dragging');
-      try { eventEl.setPointerCapture(drag.pointerId); } catch (_) {}
 
       document.addEventListener('pointermove', drag.onPointerMove, { passive: false });
       document.addEventListener('pointerup', drag.onPointerUp);
       document.addEventListener('pointercancel', drag.onPointerCancel);
+    };
+
+    const startMoveDrag = (eventEl, taskId, pressInfo, isAllDay = false) => {
+      const origIsAllDay = Boolean(isAllDay);
+      const origDate = origIsAllDay
+        ? eventEl.closest('[data-vcal-allday-date]')?.getAttribute('data-vcal-allday-date')
+        : eventEl.closest('[data-vcal-date]')?.getAttribute('data-vcal-date');
+      if (!origDate) return false;
+
+      let origStart = null;
+      let origEnd = null;
+      let durationMin = 60;
+      let pointerOffsetY = 0;
+
+      if (!origIsAllDay) {
+        origStart = Number(eventEl.getAttribute('data-start-min'));
+        origEnd = Number(eventEl.getAttribute('data-end-min'));
+        if (!Number.isFinite(origStart) || !Number.isFinite(origEnd)) return false;
+        const eventRect = eventEl.getBoundingClientRect();
+        durationMin = Math.max(1, origEnd - origStart);
+        pointerOffsetY = Math.max(0, Math.min(eventRect.height, pressInfo.lastY - eventRect.top));
+      }
+
+      const titleEl = eventEl.querySelector('.vcal-event-title, .vcal-allday-title');
+      const taskTitle = titleEl ? titleEl.textContent : (eventEl.textContent || '').trim();
+
+      const drag = {
+        taskId,
+        title: taskTitle,
+        pointerId: pressInfo.pointerId,
+        captureEl: containerEl,
+        eventEl,
+        styleBg: eventEl.style.background,
+        styleBorder: eventEl.style.borderColor,
+        styleColor: eventEl.style.color,
+        isWaiting: eventEl.classList.contains('is-waiting'),
+        isCompleted: eventEl.classList.contains('is-completed'),
+        origIsAllDay,
+        origDate,
+        origStart,
+        origEnd,
+        curMode: origIsAllDay ? 'allday' : 'timed',
+        curDate: origDate,
+        curStart: origStart,
+        curEnd: origEnd,
+        durationMin,
+        startClientX: pressInfo.lastX,
+        startClientY: pressInfo.lastY,
+        lastClientX: pressInfo.lastX,
+        lastClientY: pressInfo.lastY,
+        pointerOffsetY,
+        hasMoved: false,
+        ghostEl: null,
+        ghostTimeEl: null,
+        ghostBadgeEl: null,
+        axisTimeEl: null,
+        allDayGhostEl: null,
+        allDayGhostBadgeEl: null,
+        autoScrollRafId: null,
+        allowUpAutoScroll: !origIsAllDay,
+        onPointerMove: null,
+        onPointerUp: null,
+        onPointerCancel: null
+      };
+
+      edgePageCooldownUntil = 0;
+      eventEl.classList.add('is-move-ready');
+      scrollAreaEl?.classList.add('is-event-dragging');
+      try { containerEl.setPointerCapture(drag.pointerId); } catch (_) {}
+
+      attachMoveDragListeners(drag);
       return true;
     };
+
+    // エッジ遷移による再描画時は進行中のドラッグを新しいDOMへ引き継ぐ
+    if (isEdgePageRendering && persistentMoveDrag) {
+      const drag = persistentMoveDrag;
+      stopAutoScroll(drag);
+      drag.ghostEl = null;
+      drag.ghostTimeEl = null;
+      drag.ghostBadgeEl = null;
+      drag.axisTimeEl = null;
+
+      // updateMovePosition で rect.top が 0:00 基準にならないよう、先にスクロール位置を同期復元する
+      if (scrollAreaEl) {
+        const edgeTargetTop = hasSavedScroll && savedScrollTop !== null
+          ? savedScrollTop
+          : minutesToY(7 * 60, compactHours);
+        const edgeTargetLeft = isFitWidth
+          ? 0
+          : (hasSavedScroll && savedScrollLeft !== null ? savedScrollLeft : 0);
+        isRestoringScroll = true;
+        scrollAreaEl.scrollTop = edgeTargetTop;
+        scrollAreaEl.scrollLeft = edgeTargetLeft;
+        scrollAreaEl.dataset.vcalReady = '1';
+        isRestoringScroll = false;
+      }
+
+      const selector = drag.origIsAllDay
+        ? `.vcal-allday-chip[data-vcal-task-id="${CSS.escape(drag.taskId)}"]`
+        : `.vcal-event[data-vcal-task-id="${CSS.escape(drag.taskId)}"]`;
+      drag.eventEl = containerEl.querySelector(selector);
+      if (drag.eventEl) {
+        drag.eventEl.classList.add(drag.hasMoved ? 'is-move-origin' : 'is-move-ready');
+      }
+
+      scrollAreaEl?.classList.add('is-event-dragging');
+      attachMoveDragListeners(drag);
+      if (drag.hasMoved) {
+        updateMovePosition(drag, drag.lastClientX, drag.lastClientY);
+        ensureAutoScroll(drag);
+        scheduleEdgePageShift(drag);
+      }
+    }
 
     scrollAreaEl?.addEventListener('scroll', cancelLongPress, { passive: true });
 
@@ -2040,6 +2190,9 @@
         savedScrollLeft = scrollArea.scrollLeft;
         hasSavedScroll = true;
         isRestoringScroll = false;
+        if (activeMoveDrag && activeMoveDrag.hasMoved) {
+          updateMovePosition(activeMoveDrag, activeMoveDrag.lastClientX, activeMoveDrag.lastClientY);
+        }
       });
     }
 
