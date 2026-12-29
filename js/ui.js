@@ -30,7 +30,6 @@
   let editingTaskId = null;
   let detailOriginalSnapshot = null;
   let detailDurationMinutes = 60; // ▼ 追加：現在の所要時間（初期値は60分）
-  let quickAddCarriedDetails = null;
   let editingNodeId = null;
   let pendingRestorePreview = null;
   let pendingCsvRows = [];
@@ -38,7 +37,6 @@
   let isCalendarView = false;
   let calendarWeekStart = null;
   let newTaskDraft = null;
-  let quickAddInitialSnapshot = null;
   let detailNewInitialSnapshot = null;
   let isRestoredNewDraft = false;
 
@@ -97,20 +95,6 @@
 
     el.toastContainer = document.getElementById('toast-container');
 
-    // Quick Add Modal
-    // Quick Add Modal
-    el.quickAddModal = document.getElementById('quick-add-modal');
-    el.quickAddForm = document.getElementById('quick-add-form');
-    el.quickTaskTitle = document.getElementById('quick-task-title');
-    el.quickDateSuggest = document.getElementById('quick-date-suggest'); // ◀ この1行を追加
-    el.quickTaskList = document.getElementById('quick-task-list');
-    el.quickListBtn = document.getElementById('quick-list-btn');   // ▼ 追加
-    el.quickListDot = document.getElementById('quick-list-dot');   // ▼ 追加
-    el.quickListName = document.getElementById('quick-list-name'); // ▼ 追加
-    el.quickListMenu = document.getElementById('quick-list-menu'); // ▼ 追加
-    el.quickTaskDate = document.getElementById('quick-task-date');
-    el.quickAddToDetailBtn = document.getElementById('quick-add-to-detail-btn');
-
     // Detail Modal
     el.taskDetailModal = document.getElementById('task-detail-modal');
     el.taskDetailModalTitle = document.getElementById('task-detail-modal-title');
@@ -143,7 +127,6 @@
     el.detailMemo = document.getElementById('detail-memo');
     el.detailAutosaveHint = document.getElementById('detail-autosave-hint');
     el.detailModalFooter = document.getElementById('detail-modal-footer');
-    el.detailToQuickBtn = document.getElementById('detail-to-quick-btn');
     el.detailSaveBtn = document.getElementById('detail-save-btn');
     
     // Node Editor Modal
@@ -1160,8 +1143,6 @@ function renderTaskCard(task, state, isSimple) {
   }
 
   function closeAllCustomListMenus() {
-    el.quickListMenu?.classList.add('hidden');
-    el.quickListBtn?.setAttribute('aria-expanded', 'false');
     el.detailListMenu?.classList.add('hidden');
     el.detailListBtn?.setAttribute('aria-expanded', 'false');
     closeDetailMoreMenu();
@@ -1186,39 +1167,17 @@ function renderTaskCard(task, state, isSimple) {
   }
 
   /* =========================================================
-     Quick Add Modal
+     New Task Draft
      ========================================================= */
 
   function clearNewTaskDraft() {
     newTaskDraft = null;
   }
 
-  function collectQuickAddFormPayload() {
-    return {
-      title: el.quickTaskTitle.value,
-      listId: el.quickTaskList.value || '',
-      dueDate: el.quickTaskDate.value || ''
-    };
-  }
-
   function collectRawDetailDraftPayload() {
     return {
       ...collectDetailFormPayload(),
       title: el.detailTitle.value
-    };
-  }
-
-  function saveQuickAddDraft() {
-    const payload = collectQuickAddFormPayload();
-    const currentSnap = JSON.stringify(payload);
-    const hasContent = payload.title.trim() !== '' || quickAddCarriedDetails !== null;
-    if (!isRestoredNewDraft && !hasContent && currentSnap === quickAddInitialSnapshot) {
-      return;
-    }
-    newTaskDraft = {
-      mode: 'quick',
-      payload,
-      carriedDetails: quickAddCarriedDetails ? { ...quickAddCarriedDetails } : null
     };
   }
 
@@ -1235,72 +1194,27 @@ function renderTaskCard(task, state, isSimple) {
     };
   }
 
-  function closeQuickAddModal({ saveDraft = false } = {}) {
-    if (saveDraft) {
-      saveQuickAddDraft();
-    } else {
-      clearNewTaskDraft();
-    }
-    quickAddCarriedDetails = null;
-    quickAddInitialSnapshot = null;
-    isRestoredNewDraft = false;
-    closeAllCustomListMenus();
-    el.quickAddModal.classList.add('hidden');
-  }
-
-  function handleTaskAddButtonClick(targetMode) {
+  function handleTaskAddButtonClick() {
     const draft = newTaskDraft;
     clearNewTaskDraft();
 
     if (draft) {
-      if (targetMode === 'detail') {
-        const mergedPrefill = draft.mode === 'quick'
-          ? { ...(draft.carriedDetails || {}), ...draft.payload }
-          : draft.payload;
-        openDetailModal(null, mergedPrefill, { restoredFromDraft: true });
-        return;
-      }
-      if (draft.mode === 'detail') {
-        openDetailModal(null, draft.payload, { restoredFromDraft: true });
-        return;
-      }
-      openQuickAddModal(draft.payload, draft.carriedDetails, { restoredFromDraft: true });
+      openDetailModal(null, draft.payload, { restoredFromDraft: true });
       return;
     }
-
-    if (targetMode === 'detail') {
-      openDetailModal(null);
-    } else {
-      openQuickAddModal();
-    }
+    openDetailModal(null);
   }
 
-  function openQuickAddModal(prefill = null, carriedDetails = null, { restoredFromDraft = false } = {}) {
-    quickAddCarriedDetails = carriedDetails || null;
-    isRestoredNewDraft = Boolean(restoredFromDraft);
-    const defaults = getDefaultContextListAndDate();
-    el.quickTaskTitle.value = prefill?.title || '';
-    const initListId = prefill?.listId !== undefined ? (prefill.listId || '') : defaults.listId;
-    applyListSelectionUI(el.quickTaskList, el.quickListDot, el.quickListName, el.quickListMenu, initListId);
-    closeAllCustomListMenus();
-    el.quickTaskDate.value = prefill?.dueDate !== undefined ? (prefill.dueDate || '') : defaults.dueDate;
-    syncQuickDateChips();
-    renderDateSuggestionBar(el.quickTaskTitle, el.quickDateSuggest, el.quickTaskDate.value);
-    quickAddInitialSnapshot = JSON.stringify(collectQuickAddFormPayload());
-    el.quickAddModal.classList.remove('hidden');
-    setTimeout(() => el.quickTaskTitle.focus(), 60);
-  }
-
-  function syncQuickDateChips() {
+  function syncDetailDateChips() {
     const today = getTodayStr();
     const tomorrow = addDays(today, 1);
-    const val = el.quickTaskDate.value;
-    el.quickTaskDate.parentElement?.classList.toggle('is-empty', !val);
-    el.quickAddModal.querySelectorAll('[data-quick-date]').forEach((btn) => {
-      const mode = btn.getAttribute('data-quick-date');
+    const nextMonday = getNextMonday(today);
+    const val = el.detailDueDate.value;
+    el.taskDetailModal.querySelectorAll('[data-detail-date]').forEach((btn) => {
+      const mode = btn.getAttribute('data-detail-date');
       const active = (mode === 'today' && val === today)
         || (mode === 'tomorrow' && val === tomorrow)
-        || (mode === 'none' && !val);
+        || (mode === 'next_monday' && val === nextMonday);
       btn.classList.toggle('active', active);
     });
   }
@@ -1365,7 +1279,6 @@ function renderTaskCard(task, state, isSimple) {
       el.detailDeleteBtn.classList.remove('hidden');
       el.detailAutosaveHint?.classList.add('hidden');
       el.detailModalFooter.classList.remove('hidden');
-      el.detailToQuickBtn.classList.add('hidden');
       el.detailSaveBtn.textContent = '保存';
 
       el.detailTitle.value = task.title;
@@ -1405,7 +1318,6 @@ function renderTaskCard(task, state, isSimple) {
       el.detailDeleteBtn.classList.add('hidden');
       el.detailAutosaveHint?.classList.add('hidden');
       el.detailModalFooter.classList.remove('hidden');
-      el.detailToQuickBtn.classList.remove('hidden');
       el.detailSaveBtn.textContent = 'タスクを作成';
 
       el.detailTitle.value = prefill?.title || '';
@@ -1474,6 +1386,7 @@ function renderTaskCard(task, state, isSimple) {
       if (!el.detailEndTime.value) el.detailEndTime.value = '10:00';
     }
     updateDurationPreview();
+    syncDetailDateChips();
   }
 
   function updateDurationPreview() {
@@ -2174,13 +2087,12 @@ function renderTaskCard(task, state, isSimple) {
       el.mainScroll?.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    el.fabAddBtn.addEventListener('click', () => handleTaskAddButtonClick('quick'));
+    el.fabAddBtn.addEventListener('click', () => handleTaskAddButtonClick('detail'));
 
     // モーダル外クリック等で閉じた後、タスク登録ボタン以外の操作をしたら下書きを破棄する
     document.addEventListener('click', (e) => {
       if (!newTaskDraft) return;
-      if (!el.quickAddModal.classList.contains('hidden')
-          || !el.taskDetailModal.classList.contains('hidden')) {
+      if (!el.taskDetailModal.classList.contains('hidden')) {
         return;
       }
       if (e.target instanceof Element && e.target.closest('#fab-add-btn, #header-detail-add-btn')) {
@@ -2264,84 +2176,19 @@ function renderTaskCard(task, state, isSimple) {
       }
     });
 
-    // Quick Add Modal Events
-    el.quickTaskDate.addEventListener('change', () => {
-      syncQuickDateChips();
-      renderDateSuggestionBar(el.quickTaskTitle, el.quickDateSuggest, el.quickTaskDate.value);
-    });
-
-    el.quickTaskTitle.addEventListener('input', () => {
-      renderDateSuggestionBar(el.quickTaskTitle, el.quickDateSuggest, el.quickTaskDate.value);
-    });
-
-    el.quickDateSuggest.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-apply-suggest-date]');
-      if (!btn) return;
-      el.quickTaskDate.value = btn.getAttribute('data-apply-suggest-date');
-      el.quickTaskTitle.value = btn.getAttribute('data-cleaned-title') ?? '';
-      syncQuickDateChips();
-      clearDateSuggestionBar(el.quickDateSuggest);
-      el.quickTaskTitle.focus();
-    });
-    el.quickAddModal.querySelectorAll('[data-quick-date]').forEach((btn) => {
+    // Detail Modal Events
+    el.taskDetailModal.querySelectorAll('[data-detail-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-quick-date');
+        const mode = btn.getAttribute('data-detail-date');
         const today = getTodayStr();
-        if (mode === 'today') el.quickTaskDate.value = today;
-        else if (mode === 'tomorrow') el.quickTaskDate.value = addDays(today, 1);
-        else el.quickTaskDate.value = '';
-        syncQuickDateChips();
+        if (mode === 'today') el.detailDueDate.value = today;
+        else if (mode === 'tomorrow') el.detailDueDate.value = addDays(today, 1);
+        else if (mode === 'next_monday') el.detailDueDate.value = getNextMonday(today);
+        syncDetailTimeVisibility();
+        renderDateSuggestionBar(el.detailTitle, el.detailDateSuggest, el.detailDueDate.value);
       });
     });
 
-    el.quickAddToDetailBtn.addEventListener('click', () => {
-      const prefill = {
-        ...(quickAddCarriedDetails || {}),
-        title: el.quickTaskTitle.value,
-        listId: el.quickTaskList.value,
-        dueDate: el.quickTaskDate.value
-      };
-      closeQuickAddModal({ saveDraft: false });
-      openDetailModal(null, prefill);
-    });
-
-    el.detailToQuickBtn.addEventListener('click', () => {
-      const payload = collectDetailFormPayload();
-      closeDetailModal({ autoSave: false, saveDraft: false });
-      openQuickAddModal(payload, payload);
-    });
-
-    el.detailToQuickBtn.addEventListener('click', () => {
-      const payload = collectDetailFormPayload();
-      closeDetailModal({ autoSave: false });
-      openQuickAddModal(payload, payload);
-    });
-
-    el.quickAddForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const title = el.quickTaskTitle.value.trim();
-      if (!title) return;
-      const base = quickAddCarriedDetails || {};
-      const hasDate = Boolean(el.quickTaskDate.value);
-      const isAllDay = hasDate && base.isAllDay === false ? false : true;
-      const created = State.createTask({
-        ...base,
-        title,
-        listId: el.quickTaskList.value || null,
-        dueDate: el.quickTaskDate.value || null,
-        isAllDay,
-        startTime: isAllDay ? null : (base.startTime || null),
-        endTime: isAllDay ? null : (base.endTime || null)
-      });
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-      closeQuickAddModal({ saveDraft: false });
-      showToast('タスクを追加しました');
-      if (created) scrollToAndHighlightTask(created.id, { scroll: false });
-    });
-
-   // Detail Modal Events
     el.detailAllDay.addEventListener('change', () => {
       if (!el.detailAllDay.checked && !el.detailDueDate.value) {
         el.detailDueDate.value = getTodayStr();
@@ -2367,14 +2214,26 @@ function renderTaskCard(task, state, isSimple) {
       el.detailTitle.focus();
     });
 
-    // 終日状態で時間エリアをタップしたら、自動で終日を解除して入力可能にする（日付が空なら今日を入れる）
-    el.detailTimeFields.addEventListener('click', () => {
-      if (el.detailAllDay.checked) {
-        if (!el.detailDueDate.value) {
-          el.detailDueDate.value = getTodayStr();
+    // 終日状態で時間エリアをタップしたら、自動で終日を解除してタップ側の入力を活性化する（日付が空なら今日を入れる）
+    el.detailTimeFields.addEventListener('click', (e) => {
+      if (!el.detailAllDay.checked) return;
+
+      const endRect = el.detailEndTime.getBoundingClientRect();
+      const targetInput = e.clientX >= endRect.left ? el.detailEndTime : el.detailStartTime;
+
+      if (!el.detailDueDate.value) {
+        el.detailDueDate.value = getTodayStr();
+      }
+      el.detailAllDay.checked = false;
+      syncDetailTimeVisibility();
+
+      targetInput.focus();
+      if (typeof targetInput.showPicker === 'function') {
+        try {
+          targetInput.showPicker();
+        } catch {
+          // ブラウザ制限で開けない環境では focus のみで継続
         }
-        el.detailAllDay.checked = false;
-        syncDetailTimeVisibility();
       }
     });
 
@@ -2404,25 +2263,6 @@ function renderTaskCard(task, state, isSimple) {
     el.detailClearDateBtn.addEventListener('click', () => {
       el.detailDueDate.value = '';
       syncDetailTimeVisibility();
-    });
-
-    // クイック追加：リスト選択メニューの開閉と選択
-    el.quickListBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = el.quickListMenu.classList.contains('hidden');
-      closeAllCustomListMenus();
-      if (willOpen) {
-        el.quickListMenu.classList.remove('hidden');
-        el.quickListBtn.setAttribute('aria-expanded', 'true');
-      }
-    });
-
-    el.quickListMenu.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const opt = e.target.closest('[data-select-list-id]');
-      if (!opt) return;
-      applyListSelectionUI(el.quickTaskList, el.quickListDot, el.quickListName, el.quickListMenu, opt.getAttribute('data-select-list-id'));
-      closeAllCustomListMenus();
     });
 
     // 詳細画面：リスト選択メニューの開閉と選択
@@ -2584,12 +2424,6 @@ function renderTaskCard(task, state, isSimple) {
       }
     });
 
-    el.quickAddModal.addEventListener('click', (e) => {
-      if (e.target === el.quickAddModal) {
-        closeQuickAddModal({ saveDraft: true });
-      }
-    });
-
     [el.nodeEditorModal, el.settingsModal].forEach((overlay) => {
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -2607,8 +2441,6 @@ function renderTaskCard(task, state, isSimple) {
         const targetId = btn.getAttribute('data-close-modal');
         if (targetId === 'task-detail-modal') {
           closeDetailModal({ autoSave: false, saveDraft: false });
-        } else if (targetId === 'quick-add-modal') {
-          closeQuickAddModal({ saveDraft: false });
         } else {
           document.getElementById(targetId)?.classList.add('hidden');
         }
@@ -2816,8 +2648,6 @@ function renderTaskCard(task, state, isSimple) {
         closeConfirm();
       } else if (!el.taskDetailModal.classList.contains('hidden')) {
         closeDetailModal({ autoSave: Boolean(editingTaskId), saveDraft: !editingTaskId });
-      } else if (!el.quickAddModal.classList.contains('hidden')) {
-        closeQuickAddModal({ saveDraft: true });
       } else if (!el.nodeEditorModal.classList.contains('hidden')) {
         el.nodeEditorModal.classList.add('hidden');
       } else if (!el.settingsModal.classList.contains('hidden')) {
@@ -2837,9 +2667,6 @@ function renderTaskCard(task, state, isSimple) {
   function init() {
     cacheElements();
     bindEvents();
-    setupModalTopSwipeClose(el.quickAddModal, () => {
-      closeQuickAddModal({ saveDraft: true });
-    });
     setupModalTopSwipeClose(el.taskDetailModal, () => {
       closeDetailModal({ autoSave: Boolean(editingTaskId), saveDraft: !editingTaskId });
     });

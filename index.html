@@ -132,7 +132,7 @@
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
-            <span>詳細追加</span>
+            <span>タスク追加</span>
           </button>
         </div>
       </header>
@@ -382,84 +382,7 @@
        MODALS & BOTTOM SHEETS
        ========================================================= -->
 
-  <!-- 1. Quick Add Task Sheet -->
-  <div id="quick-add-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="クイック追加">
-    <div class="modal-sheet modal-sheet-compact">
-      <div class="sheet-handle mobile-only"></div>
-      <div class="modal-header quick-header-minimal">
-        <!-- 保存先リスト（ドット＋テキストのみのミニマル表示・メニューは上方向へ展開） -->
-        <div class="custom-list-select-wrap quick-list-pill-wrap">
-          <button id="quick-list-btn" type="button" class="detail-list-pill quick-list-pill quick-list-minimal-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="保存先リストを選択">
-            <span id="quick-list-dot" class="meta-list-dot"></span>
-            <span id="quick-list-name" class="custom-list-select-text">INBOX（未分類）</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="18 15 12 9 6 15"></polyline>
-            </svg>
-          </button>
-          <input id="quick-task-list" type="hidden" value="" />
-          <div id="quick-list-menu" class="custom-list-menu quick-list-menu-up hidden" role="listbox" aria-label="保存先リストを選択"></div>
-        </div>
-
-        <button type="button" class="icon-btn" data-close-modal="quick-add-modal" aria-label="閉じる">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-      <form id="quick-add-form" class="modal-body quick-minimal-form">
-        <!-- 1. タスク名（最上部・主役） -->
-        <div class="form-group quick-title-group">
-          <input id="quick-task-title" type="search" class="form-input form-input-lg" placeholder="タスク名を入力..." required autocomplete="off" />
-        </div>
-
-        <!-- ▼ この1行を追加 -->
-        <div id="quick-date-suggest" class="date-suggest-bar hidden" aria-live="polite"></div>
-
-        <!-- 2. 予定日パネル（クイック選択 ＋ カレンダー指定・詳細設定ピル） -->
-        <div class="form-card quick-schedule-card">
-          <div class="quick-date-chips">
-            <button type="button" class="choice-chip" data-quick-date="today">今日</button>
-            <button type="button" class="choice-chip" data-quick-date="tomorrow">明日</button>
-            <button type="button" class="choice-chip" data-quick-date="none">日付なし</button>
-          </div>
-          <div class="quick-date-input-row quick-date-action-row">
-            <div class="date-input-wrap quick-date-compact">
-              <input id="quick-task-date" type="date" class="form-input" aria-label="予定日" />
-              <span class="date-placeholder-label" aria-hidden="true">年/月/日</span>
-            </div>
-            <button id="quick-add-to-detail-btn" class="quick-detail-pill" type="button" title="詳細設定を開く">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="4" y1="21" x2="4" y2="14"></line>
-                <line x1="4" y1="10" x2="4" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12" y2="3"></line>
-                <line x1="20" y1="21" x2="20" y2="16"></line>
-                <line x1="20" y1="12" x2="20" y2="3"></line>
-                <line x1="1" y1="14" x2="7" y2="14"></line>
-                <line x1="9" y1="8" x2="15" y2="8"></line>
-                <line x1="17" y1="16" x2="23" y2="16"></line>
-              </svg>
-              <span>詳細設定</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="9 18 15 12 9 6"></polyline>
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <!-- 3. フッター（キャンセル・追加するのみ） -->
-        <div class="modal-footer quick-modal-footer quick-footer-clean">
-          <div class="quick-footer-actions">
-            <button type="button" class="btn btn-secondary" data-close-modal="quick-add-modal">キャンセル</button>
-            <button type="submit" class="btn btn-primary">追加する</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 2. Detail Add / Edit Task Modal -->
+  <!-- 1. Add / Edit Task Modal -->
   <div id="task-detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="task-detail-modal-title">
     <div class="modal-sheet modal-sheet-tall">
       <div class="sheet-handle mobile-only"></div>
@@ -546,8 +469,13 @@
 
         <div id="detail-date-suggest" class="date-suggest-bar hidden" aria-live="polite"></div>
 
-        <!-- 3. スケジュール統合パネル（日付・繰り返し・終日・時間） -->
+        <!-- 3. スケジュール統合パネル（クイック日付・日付・繰り返し・終日・時間） -->
         <div class="form-card detail-schedule-card">
+          <div class="detail-date-chips">
+            <button type="button" class="choice-chip" data-detail-date="today">今日</button>
+            <button type="button" class="choice-chip" data-detail-date="tomorrow">明日</button>
+            <button type="button" class="choice-chip" data-detail-date="next_monday">来週</button>
+          </div>
           <div class="detail-schedule-top">
             <div class="input-with-clear detail-date-wrap date-input-wrap">
               <input id="detail-due-date" type="date" class="form-input" aria-label="予定日" />
@@ -601,23 +529,20 @@
           <textarea id="detail-memo" class="form-textarea detail-memo-compact" rows="2" placeholder="メモ・補足情報..."></textarea>
         </div>
 
-        <div id="detail-modal-footer" class="modal-footer">
-          <button id="detail-to-quick-btn" type="button" class="btn btn-text btn-sm quick-detail-link">← シンプルへ</button>
-          <div class="detail-footer-actions">
-            <label class="detail-switch-pill detail-waiting-pill" for="detail-waiting" title="依頼中" aria-label="依頼中">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="8.5" cy="7" r="4"></circle>
-                <polyline points="17 11 19 13 23 9"></polyline>
-              </svg>
-              <span class="switch">
-                <input id="detail-waiting" type="checkbox" />
-                <span class="switch-slider"></span>
-              </span>
-            </label>
-
-            <button id="detail-save-btn" type="submit" class="btn btn-primary">タスクを作成</button>
-          </div>
+        <div id="detail-modal-footer" class="modal-footer detail-footer-unified">
+          <label class="detail-switch-pill detail-waiting-pill" for="detail-waiting" title="依頼中" aria-label="依頼中">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="8.5" cy="7" r="4"></circle>
+              <polyline points="17 11 19 13 23 9"></polyline>
+            </svg>
+            <span class="detail-switch-text">依頼中</span>
+            <span class="switch">
+              <input id="detail-waiting" type="checkbox" />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+          <button id="detail-save-btn" type="submit" class="btn btn-primary">タスクを作成</button>
         </div>
       </form>
     </div>

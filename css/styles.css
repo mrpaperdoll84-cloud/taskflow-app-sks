@@ -1940,16 +1940,6 @@ button:disabled {
   height: 16px;
 }
 
-.quick-date-chips {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.quick-date-chips .choice-chip {
-  flex: 1;
-}
-
 .autosave-hint {
   margin: 0 0 10px;
   font-size: 11.5px;
@@ -2664,6 +2654,10 @@ button:disabled {
   cursor: pointer;
 }
 
+.detail-time-card.is-disabled input[type="time"] {
+  pointer-events: none;
+}
+
 .detail-priority-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -3108,6 +3102,32 @@ button:disabled {
   margin-bottom: 10px;
 }
 
+#task-detail-modal .detail-date-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+#task-detail-modal .detail-date-chips .choice-chip {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#task-detail-modal .detail-date-chips .choice-chip.active {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo-text);
+}
+
 #task-detail-modal .detail-schedule-top {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -3129,7 +3149,7 @@ button:disabled {
 }
 
 #task-detail-modal .detail-date-wrap .form-input {
-  padding-right: 30px;
+  padding-right: 34px;
 }
 
 #task-detail-modal .detail-date-wrap .form-input:focus,
@@ -3139,10 +3159,10 @@ button:disabled {
 }
 
 #task-detail-modal .input-clear-btn {
-  width: 20px;
-  height: 20px;
-  right: 7px;
-  font-size: 12px;
+  width: 24px;
+  height: 24px;
+  right: 6px;
+  font-size: 13px;
   background: #e2e8f0;
   color: var(--text-secondary);
 }
@@ -3308,320 +3328,10 @@ button:disabled {
   align-items: center;
 }
 
-/* ==========================================================================
-   Quick Add Modal - Minimal Redesign & Upward List Menu
-   ========================================================================== */
-
-#quick-add-modal .modal-sheet {
-  background: #ffffff;
-  overflow: visible;
-  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
-}
-
-#quick-add-modal .modal-header {
-  border-bottom: none;
-  padding: 14px 20px 4px;
-}
-
-#quick-add-modal .modal-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0.02em;
-}
-
-#quick-add-modal .quick-minimal-form {
-  padding: 4px 20px 18px;
-}
-
-/* 1. タスク名（下線のみのミニマルデザイン） */
-#quick-add-modal .quick-title-group {
-  margin-bottom: 12px;
-}
-
-#quick-add-modal #quick-task-title {
-  border: none;
-  border-bottom: 1.5px solid #eef2f6;
-  border-radius: 0;
-  background: transparent;
-  padding: 4px 2px 10px;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  box-shadow: none;
-}
-
-#quick-add-modal #quick-task-title:focus {
-  border-bottom-color: var(--indigo);
-  box-shadow: none;
-}
-
-#quick-add-modal #quick-task-title::placeholder {
-  color: #cbd5e1;
-  font-weight: 600;
-}
-
-/* 2. 保存先リストピル ＆ 上方展開メニュー */
-#quick-add-modal .quick-meta-bar {
-  margin-bottom: 12px;
-}
-
-#quick-add-modal .quick-list-pill-wrap {
-  width: 100%;
-}
-
-#quick-add-modal .quick-list-pill {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-full);
-  background: #f4f6fa;
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-#quick-add-modal .quick-list-pill:hover {
-  background: #e9eef6;
-}
-
-#quick-add-modal .quick-list-pill svg {
-  margin-left: auto;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-#quick-add-modal .quick-list-menu-up {
-  top: auto;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: 100%;
-  max-width: none;
-  max-height: min(320px, 52dvh);
-  z-index: 50;
-  transform-origin: bottom center;
-  animation: popUpMenu 0.15s ease;
-}
-
-@keyframes popUpMenu {
-  from {
-    opacity: 0;
-    transform: scale(0.97) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-/* 3. 予定日統合パネル */
-#quick-add-modal .quick-schedule-card {
-  background: #f4f6fa;
-  border: none;
-  border-radius: 16px;
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-#quick-add-modal .quick-date-chips {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-#quick-add-modal .quick-date-chips .choice-chip {
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-}
-
-#quick-add-modal .quick-date-chips .choice-chip.active {
-  background: var(--indigo-soft);
-  border-color: var(--indigo);
-  color: var(--indigo-text);
-}
-
-#quick-add-modal .quick-date-input-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(15, 23, 42, 0.06);
-}
-
-#quick-add-modal .quick-date-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-#quick-add-modal #quick-task-date {
-  flex: 1;
-  width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
-}
-
-#quick-add-modal #quick-task-date:focus {
-  border-color: var(--indigo);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-}
-
-/* 4. フッター（詳細設定リンクを左端配置） */
-#quick-add-modal .quick-modal-footer {
-  border-top: none;
-  padding-top: 4px;
-  margin-top: 4px;
-  justify-content: space-between;
-  align-items: center;
-}
-
-#quick-add-modal .quick-detail-link {
-  padding: 0 4px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-#quick-add-modal .quick-footer-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 /* type="search" にした入力欄でブラウザ標準のクリアボタンを非表示にしてデザインを維持 */
-#quick-task-title::-webkit-search-cancel-button,
 #detail-title::-webkit-search-cancel-button,
 #node-name-input::-webkit-search-cancel-button {
   -webkit-appearance: none;
-}
-
-/* =========================================================
-   クイック追加：ヘッダー内のミニマル・リストセレクター
-   ========================================================= */
-.quick-header-minimal {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.quick-header-minimal .quick-list-pill-wrap {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  position: relative;
-}
-
-/* ピル背景・枠線を消去し、ドット＋テキスト＋矢印のみに整形 */
-#quick-list-btn.quick-list-minimal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 7px;
-  width: auto;
-  max-width: 100%;
-  min-height: 36px;
-  padding: 4px 8px 4px 2px;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  border-radius: 8px;
-}
-
-#quick-list-btn.quick-list-minimal-btn:active {
-  background-color: rgba(15, 23, 42, 0.05);
-}
-
-#quick-list-btn.quick-list-minimal-btn #quick-list-dot {
-  flex-shrink: 0;
-}
-
-#quick-list-btn.quick-list-minimal-btn #quick-list-name {
-  flex: 0 1 auto;
-  text-align: left;
-  font-size: 0.9rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#quick-list-btn.quick-list-minimal-btn svg {
-  flex-shrink: 0;
-  opacity: 0.5;
-}
-
-/* 最上段から上方向に展開するメニューの画面上端見切れ防止 */
-#quick-list-menu.quick-list-menu-up {
-  bottom: calc(100% + 6px);
-  top: auto;
-  left: 0;
-  width: max-content;
-  min-width: 210px;
-  max-width: calc(100vw - 48px);
-  max-height: min(282px, 38dvh);
-  overflow-y: auto;
-}
-/* =========================================================
-   クイック追加：日付左寄せ ＋ 右側詳細設定ピルボタン
-   ========================================================= */
-.quick-date-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-/* 左側の日付入力欄 */
-.quick-date-action-row .quick-date-compact {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: auto;
-}
-
-/* 右側の詳細設定ピルボタン */
-.quick-detail-pill {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 9999px;
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: #4f46e5;
-  font-size: 0.82rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.quick-detail-pill:active {
-  background-color: #eef2ff;
-  border-color: #c7d2fe;
-}
-
-/* フッターを右寄せでスッキリ整列 */
-.quick-modal-footer.quick-footer-clean {
-  justify-content: flex-end;
 }
 
 /* =========================================================
@@ -3696,28 +3406,24 @@ button:disabled {
 }
 
 /* =========================================================
-   タスク詳細：フッター内「依頼中」「優先度」「保存」の横並び配置
+   タスク詳細：フッター内「依頼中」（左）と「作成／保存」（右）配置
    ========================================================= */
-#task-detail-modal .detail-footer-actions {
+#task-detail-modal .detail-footer-unified {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-#task-detail-modal .detail-footer-actions .detail-waiting-pill {
-  height: 38px;
-  padding: 0 8px 0 10px;
+#task-detail-modal .detail-footer-unified .detail-waiting-pill {
+  height: 40px;
+  padding: 0 10px 0 12px;
 }
 
-#task-detail-modal .detail-footer-actions .detail-priority-btn {
-  width: 38px;
-  height: 38px;
-}
-
-#task-detail-modal .detail-footer-actions .btn-primary {
-  height: 38px;
-  padding: 0 16px;
+#task-detail-modal .detail-footer-unified .btn-primary {
+  height: 40px;
+  padding: 0 22px;
+  min-width: 120px;
 }
 
 /* フッターから上方向へ優先度メニューを展開 */
@@ -3736,10 +3442,6 @@ button:disabled {
   position: relative;
   display: flex;
   align-items: center;
-}
-
-.quick-date-action-row .date-input-wrap.quick-date-compact {
-  max-width: 190px;
 }
 
 .date-placeholder-label {
