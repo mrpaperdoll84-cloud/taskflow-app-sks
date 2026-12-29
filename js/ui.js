@@ -1600,30 +1600,36 @@ function renderTaskCard(task, state, isSimple) {
       return `${y}-${m}-${day}`;
     };
 
+    const MAX_RESCHEDULE_DAYS = 30;
     const todayObj = new Date(`${todayStr}T00:00:00`);
     const todayDowFromMon = (todayObj.getDay() + 6) % 7; // 月=0 ... 日=6
-    const thisWeekItems = [];
-    const nextWeekItems = [];
+    const weekGroupsMap = new Map();
 
-    for (let i = 1; i <= 7; i += 1) {
+    const getWeekCaption = (weekOffset) => {
+      if (weekOffset === 0) return '今週';
+      if (weekOffset === 1) return '来週';
+      if (weekOffset === 2) return '再来週';
+      return `${weekOffset}週後`;
+    };
+
+    for (let i = 1; i <= MAX_RESCHEDULE_DAYS; i += 1) {
       const d = new Date(todayObj);
       d.setDate(todayObj.getDate() + i);
       const dow = d.getDay();
       const meta = RESCHEDULE_WEEKDAYS.find((item) => item.dow === dow);
       const dateStr = toLocalDateStr(d);
-      const entry = {
+      const weekOffset = Math.floor((todayDowFromMon + i) / 7);
+
+      if (!weekGroupsMap.has(weekOffset)) {
+        weekGroupsMap.set(weekOffset, []);
+      }
+      weekGroupsMap.get(weekOffset).push({
         dateStr,
         label: meta ? meta.label : actionDowLabels[dow],
         cls: meta ? meta.cls : '',
         isCurrent: task.dueDate === dateStr,
         ariaDate: formatDateLabel(dateStr),
-      };
-
-      if (todayDowFromMon + i >= 7) {
-        nextWeekItems.push(entry);
-      } else {
-        thisWeekItems.push(entry);
-      }
+      });
     }
 
     const renderDowBtn = ({ dateStr, label, cls, isCurrent, ariaDate }) => `
@@ -1639,7 +1645,7 @@ function renderTaskCard(task, state, isSimple) {
     `;
 
     const renderWeekGroup = (title, items) => `
-      <div class="reschedule-week-group" style="flex: ${items.length};">
+      <div class="reschedule-week-group">
         <div class="reschedule-week-caption">${title}</div>
         <div class="reschedule-week-row">
           ${items.map(renderDowBtn).join('')}
@@ -1648,18 +1654,17 @@ function renderTaskCard(task, state, isSimple) {
     `;
 
     const groupHtml = [];
-    if (thisWeekItems.length > 0) {
-      groupHtml.push(renderWeekGroup('今週', thisWeekItems));
-    }
-    if (thisWeekItems.length > 0 && nextWeekItems.length > 0) {
-      groupHtml.push('<div class="reschedule-week-divider" aria-hidden="true"></div>');
-    }
-    if (nextWeekItems.length > 0) {
-      groupHtml.push(renderWeekGroup('来週', nextWeekItems));
-    }
+    const sortedOffsets = Array.from(weekGroupsMap.keys()).sort((a, b) => a - b);
+    sortedOffsets.forEach((offset, idx) => {
+      if (idx > 0) {
+        groupHtml.push('<div class="reschedule-week-divider" aria-hidden="true"></div>');
+      }
+      groupHtml.push(renderWeekGroup(getWeekCaption(offset), weekGroupsMap.get(offset)));
+    });
 
     el.rescheduleWeekdayGrid.classList.add('is-timeline');
     el.rescheduleWeekdayGrid.innerHTML = groupHtml.join('');
+    el.rescheduleWeekdayGrid.scrollLeft = 0;
 
     el.rescheduleModal.classList.remove('hidden');
   }
