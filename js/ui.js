@@ -2350,10 +2350,6 @@ function renderTaskCard(task, state, isSimple) {
           swipeTracking = false;
           return;
         }
-        if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
-          swipeTracking = false;
-          return;
-        }
         if (e.target?.closest?.('.vcal-resize-handle, .vcal-check-btn, .vcal-event.is-resize-mode, .vcal-event.is-move-ready, .vcal-event.is-move-origin')) {
           swipeTracking = false;
           return;
@@ -2380,9 +2376,11 @@ function renderTaskCard(task, state, isSimple) {
 
         if (absX < 60 || absX <= absY * 1.4) return;
 
+        if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
+          el.sortGroupPopover.classList.add('hidden');
+        }
         shiftCalendarPeriod(dx < 0 ? 1 : -1, true);
       }, { passive: true });
-
       el.calendarViewSection.addEventListener('touchcancel', () => {
         swipeTracking = false;
       }, { passive: true });
