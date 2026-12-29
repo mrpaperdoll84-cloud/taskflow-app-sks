@@ -1990,6 +1990,12 @@ function renderTaskCard(task, state, isSimple) {
     el.smartViewsList.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-nav-type="smart"]');
       if (!btn) return;
+      if (isCalendarView) {
+        el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+        Calendar.saveScrollPosition(el.calendarViewSection);
+        Calendar.stopNowUpdater();
+        isCalendarView = false;
+      }
       State.setActiveNav('smart', btn.getAttribute('data-nav-id'));
       closeSidebar();
     });
@@ -2010,6 +2016,12 @@ function renderTaskCard(task, state, isSimple) {
 
       const selectBtn = e.target.closest('[data-nav-type]');
       if (selectBtn) {
+        if (isCalendarView) {
+          el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+          Calendar.saveScrollPosition(el.calendarViewSection);
+          Calendar.stopNowUpdater();
+          isCalendarView = false;
+        }
         State.setActiveNav(selectBtn.getAttribute('data-nav-type'), selectBtn.getAttribute('data-nav-id'));
         closeSidebar();
       }
