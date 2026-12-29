@@ -35,7 +35,28 @@
   let activeResizeTaskId = null;
   let activeLongPressTimer = null;
   let activeMoveCleanup = null;
+  let activeCreateCleanup = null;
+  let pendingCreateOpenTimer = null;
   let isAllDayExpanded = false;
+
+  function clearPendingCreateOpenTimer() {
+    if (pendingCreateOpenTimer !== null) {
+      clearTimeout(pendingCreateOpenTimer);
+      pendingCreateOpenTimer = null;
+    }
+  }
+
+  function formatCreateDuration(startMin, endMin) {
+    const clampedEnd = endMin >= TOTAL_MINUTES ? TOTAL_MINUTES - 1 : Math.round(endMin);
+    const mins = Math.max(0, clampedEnd - Math.round(startMin));
+    if (mins <= 0) return '';
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m === 30) return `${h}.5h`;
+    if (h > 0 && m > 0) return `${h}h${m}m`;
+    if (h > 0) return `${h}h`;
+    return `${m}m`;
+  }
 
   function clearLongPressTimer() {
     if (activeLongPressTimer !== null) {
@@ -394,8 +415,12 @@
     };
     
     clearLongPressTimer();
+    clearPendingCreateOpenTimer();
     if (typeof activeMoveCleanup === 'function') {
       activeMoveCleanup();
+    }
+    if (typeof activeCreateCleanup === 'function') {
+      activeCreateCleanup();
     }
 
     // 再描画前に表示中のスクロール位置を記憶（切替補正直後は上書きしない）
@@ -1613,8 +1638,344 @@
       });
     });
 
-    // 時間グリッドの空き枠タップ → 30分単位で1時間枠の新規作成（伸縮モード中は解除のみ）
-    containerEl.querySelectorAll('[data-vcal-date]').forEach((colEl) => {
+    // 時間グリッドの空き枠タップ / 長押しスライドで所要時間を伸縮して新規作成
+    let activeCreateDrag = null;
+
+    const stopCreateAutoScroll = (drag) => {
+      if (drag.autoScrollRafId !== null) {
+        cancelAnimationFrame(drag.autoScrollRafId);
+        drag.autoScrollRafId = null;
+      }
+    };
+
+    const cleanupCreateDrag = () => {
+      if (!activeCreateDrag) return;
+      const drag = activeCreateDrag;
+      activeCreateDrag = null;
+      activeCreateCleanup = null;
+
+      stopCreateAutoScroll(drag);
+      document.removeEventListener('pointermove', drag.onPointerMove);
+      document.removeEventListener('pointerup', drag.onPointerUp);
+      document.removeEventListener('pointercancel', drag.onPointerCancel);
+
+      try { drag.colEl.releasePointerCapture(drag.pointerId); } catch (_) {}
+
+      drag.colEl.style.userSelect = '';
+      drag.colEl.style.webkitUserSelect = '';
+      scrollAreaEl?.classList.remove('is-event-dragging');
+      if (drag.ghostEl) drag.ghostEl.remove();
+      if (drag.axisTimeEl) drag.axisTimeEl.remove();
+    };
+
+    const updateCreatePosition = (drag, clientY) => {
+      const colRect = drag.colEl.getBoundingClientRect();
+      if (colRect.height <= 0) return;
+
+      const pointerMin = yToMinutes(clientY - colRect.top, compactHours);
+      const deltaMin = pointerMin - drag.startPointerMin;
+      const rawEnd = drag.anchorEndMin + deltaMin;
+      const snappedEnd = Math.round(rawEnd / RESIZE_STEP_MIN) * RESIZE_STEP_MIN;
+      const minEnd = Math.min(TOTAL_MINUTES, drag.anchorStartMin + RESIZE_STEP_MIN);
+      const curEnd = Math.max(minEnd, Math.min(TOTAL_MINUTES, snappedEnd));
+
+      drag.curEnd = curEnd;
+
+      if (!drag.ghostEl) return;
+      const topPx = minutesToY(drag.anchorStartMin, compactHours);
+      const bottomPx = minutesToY(curEnd, compactHours);
+      const heightPx = Math.max(getMinEventHeightPx(drag.anchorStartMin, compactHours), bottomPx - topPx);
+
+      drag.ghostEl.style.top = `${topPx}px`;
+      drag.ghostEl.style.height = `${heightPx}px`;
+      drag.ghostEl.style.left = `${drag.colEl.offsetLeft + 1}px`;
+      drag.ghostEl.style.width = `${Math.max(0, drag.colEl.offsetWidth - 2)}px`;
+
+      const startStr = formatResizeTime(drag.anchorStartMin);
+      const endStr = formatResizeTime(curEnd);
+      const durStr = formatCreateDuration(drag.anchorStartMin, curEnd);
+      const rangeText = durStr ? `${startStr}-${endStr} (${durStr})` : `${startStr}-${endStr}`;
+
+      if (drag.ghostTitleEl) {
+        drag.ghostTitleEl.style.display = heightPx >= 24 ? '' : 'none';
+      }
+      if (drag.ghostBadgeEl) {
+        drag.ghostBadgeEl.textContent = rangeText;
+        const showBelow = (colRect.top + topPx) - getStickyBottom() < 28;
+        drag.ghostBadgeEl.style.top = showBelow ? 'calc(100% + 4px)' : '-24px';
+        if (drag.colIndex === 0) {
+          drag.ghostBadgeEl.style.left = '0';
+          drag.ghostBadgeEl.style.right = 'auto';
+          drag.ghostBadgeEl.style.transform = 'none';
+        } else if (drag.colIndex === dayColEls.length - 1) {
+          drag.ghostBadgeEl.style.left = 'auto';
+          drag.ghostBadgeEl.style.right = '0';
+          drag.ghostBadgeEl.style.transform = 'none';
+        } else {
+          drag.ghostBadgeEl.style.left = '50%';
+          drag.ghostBadgeEl.style.right = 'auto';
+          drag.ghostBadgeEl.style.transform = 'translateX(-50%)';
+        }
+      }
+      if (drag.axisTimeEl) {
+        drag.axisTimeEl.style.top = `${bottomPx}px`;
+        drag.axisTimeEl.textContent = formatAxisTime(curEnd);
+      }
+    };
+
+    const stepCreateAutoScroll = (drag) => {
+      if (activeCreateDrag !== drag || !scrollAreaEl) {
+        stopCreateAutoScroll(drag);
+        return;
+      }
+      const scrollRect = scrollAreaEl.getBoundingClientRect();
+      const stickyBottom = getStickyBottom();
+      let scrollDy = 0;
+
+      if (drag.lastClientY < stickyBottom + AUTO_SCROLL_EDGE_Y) {
+        scrollDy = -AUTO_SCROLL_SPEED;
+      } else if (drag.lastClientY > scrollRect.bottom - AUTO_SCROLL_EDGE_Y) {
+        scrollDy = AUTO_SCROLL_SPEED;
+      }
+
+      if (scrollDy === 0) {
+        stopCreateAutoScroll(drag);
+        return;
+      }
+
+      const prevTop = scrollAreaEl.scrollTop;
+      scrollAreaEl.scrollTop += scrollDy;
+
+      if (scrollAreaEl.scrollTop !== prevTop) {
+        updateCreatePosition(drag, drag.lastClientY);
+        drag.autoScrollRafId = requestAnimationFrame(() => stepCreateAutoScroll(drag));
+      } else {
+        stopCreateAutoScroll(drag);
+      }
+    };
+
+    const ensureCreateAutoScroll = (drag) => {
+      if (drag.autoScrollRafId === null) {
+        drag.autoScrollRafId = requestAnimationFrame(() => stepCreateAutoScroll(drag));
+      }
+    };
+
+    const startCreateDrag = (colEl, colIndex, pressInfo) => {
+      const dueDate = colEl.getAttribute('data-vcal-date');
+      if (!dueDate) return false;
+      const colRect = colEl.getBoundingClientRect();
+      if (colRect.height <= 0) return false;
+
+      if (typeof window.getSelection === 'function') {
+        const sel = window.getSelection();
+        if (sel) sel.removeAllRanges();
+      }
+
+      const startPointerMin = yToMinutes(pressInfo.startY - colRect.top, compactHours);
+      const anchorStartMin = Math.max(0, Math.min(1410, Math.floor(startPointerMin / 30) * 30));
+      const anchorEndMin = Math.min(TOTAL_MINUTES, anchorStartMin + 60);
+
+      const ghost = document.createElement('div');
+      ghost.className = 'vcal-create-ghost';
+      ghost.style.position = 'absolute';
+      ghost.style.zIndex = '15';
+      ghost.style.boxSizing = 'border-box';
+      ghost.style.padding = '3px 6px';
+      ghost.style.borderRadius = '8px';
+      ghost.style.border = '2px solid #4f46e5';
+      ghost.style.background = 'rgba(79, 70, 229, 0.16)';
+      ghost.style.color = '#3730a3';
+      ghost.style.fontSize = '11px';
+      ghost.style.fontWeight = '700';
+      ghost.style.lineHeight = '1.25';
+      ghost.style.pointerEvents = 'none';
+      ghost.style.overflow = 'visible';
+      ghost.style.boxShadow = '0 4px 12px rgba(79, 70, 229, 0.22)';
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = '新規タスク';
+      titleSpan.style.display = 'block';
+      titleSpan.style.overflow = 'hidden';
+      titleSpan.style.textOverflow = 'ellipsis';
+      titleSpan.style.whiteSpace = 'nowrap';
+      ghost.appendChild(titleSpan);
+
+      const badge = document.createElement('span');
+      badge.style.position = 'absolute';
+      badge.style.zIndex = '20';
+      badge.style.padding = '2px 7px';
+      badge.style.borderRadius = '999px';
+      badge.style.background = '#1e293b';
+      badge.style.color = '#ffffff';
+      badge.style.fontSize = '10px';
+      badge.style.fontWeight = '700';
+      badge.style.lineHeight = '1.25';
+      badge.style.whiteSpace = 'nowrap';
+      badge.style.boxShadow = '0 2px 6px rgba(15, 23, 42, 0.28)';
+      ghost.appendChild(badge);
+
+      daysGridEl?.appendChild(ghost);
+
+      let axisTimeEl = null;
+      if (timeAxisEl) {
+        axisTimeEl = document.createElement('div');
+        axisTimeEl.className = 'vcal-axis-drag-time';
+        timeAxisEl.appendChild(axisTimeEl);
+      }
+
+      const drag = {
+        pointerId: pressInfo.pointerId,
+        colEl,
+        colIndex,
+        dueDate,
+        startPointerMin,
+        anchorStartMin,
+        anchorEndMin,
+        curEnd: anchorEndMin,
+        lastClientY: pressInfo.lastY,
+        ghostEl: ghost,
+        ghostTitleEl: titleSpan,
+        ghostBadgeEl: badge,
+        axisTimeEl,
+        autoScrollRafId: null
+      };
+
+      drag.onPointerMove = (e) => {
+        if (activeCreateDrag !== drag || e.pointerId !== drag.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        drag.lastClientY = e.clientY;
+        updateCreatePosition(drag, e.clientY);
+        ensureCreateAutoScroll(drag);
+      };
+
+      const finishCreateDrag = (e, shouldCommit) => {
+        if (activeCreateDrag !== drag || e.pointerId !== drag.pointerId) return;
+        e.stopPropagation();
+
+        const targetDate = drag.dueDate;
+        const startMinVal = drag.anchorStartMin;
+        const endMinVal = drag.curEnd;
+
+        cleanupCreateDrag();
+        suppressSwipeUntil = Date.now() + 350;
+        scheduleSuppressClear();
+
+        if (!shouldCommit) return;
+
+        clearPendingCreateOpenTimer();
+        pendingCreateOpenTimer = setTimeout(() => {
+          pendingCreateOpenTimer = null;
+          if (!containerEl.isConnected || !containerEl.querySelector('.vcal-scroll-area')) return;
+          callbacks.onSelectEmptySlot({
+            dueDate: targetDate,
+            startTime: formatResizeTime(startMinVal),
+            endTime: formatResizeTime(endMinVal)
+          });
+        }, 80);
+      };
+
+      drag.onPointerUp = (e) => finishCreateDrag(e, true);
+      drag.onPointerCancel = (e) => finishCreateDrag(e, false);
+
+      activeCreateDrag = drag;
+      activeCreateCleanup = cleanupCreateDrag;
+
+      colEl.style.userSelect = 'none';
+      colEl.style.webkitUserSelect = 'none';
+      scrollAreaEl?.classList.add('is-event-dragging');
+      try { colEl.setPointerCapture(drag.pointerId); } catch (_) {}
+
+      updateCreatePosition(drag, pressInfo.startY);
+      document.addEventListener('pointermove', drag.onPointerMove, { passive: false });
+      document.addEventListener('pointerup', drag.onPointerUp);
+      document.addEventListener('pointercancel', drag.onPointerCancel);
+      return true;
+    };
+
+    containerEl.querySelectorAll('[data-vcal-date]').forEach((colEl, colIndex) => {
+      colEl.addEventListener('contextmenu', (e) => {
+        if (!e.target.closest('[data-vcal-task-id]')) {
+          e.preventDefault();
+        }
+      });
+
+      colEl.addEventListener('touchmove', (e) => {
+        if (activeCreateDrag && activeCreateDrag.colEl === colEl) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, { passive: false });
+
+      ['touchend', 'touchcancel'].forEach((type) => {
+        colEl.addEventListener(type, (e) => {
+          if ((activeCreateDrag && activeCreateDrag.colEl === colEl)
+            || Date.now() < suppressSwipeUntil) {
+            e.stopPropagation();
+          }
+        }, { passive: true });
+      });
+
+      colEl.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary === false) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.target.closest('[data-vcal-task-id], .vcal-resize-handle, .vcal-check-btn')) return;
+        if (activeResizeTaskId) return;
+
+        const popoverEl = document.getElementById('sort-group-popover');
+        if (popoverEl && !popoverEl.classList.contains('hidden')) return;
+
+        cancelLongPress();
+        if (activeMoveDrag) cleanupMoveDrag();
+        if (activeCreateDrag) cleanupCreateDrag();
+
+        longPressState = {
+          kind: 'create',
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY
+        };
+
+        activeLongPressTimer = setTimeout(() => {
+          const pressInfo = longPressState;
+          activeLongPressTimer = null;
+          longPressState = null;
+          if (!pressInfo || pressInfo.kind !== 'create') return;
+
+          clearResizeModeUI(containerEl);
+          armSuppressClick();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(25);
+          }
+          startCreateDrag(colEl, colIndex, pressInfo);
+        }, LONG_PRESS_MS);
+      });
+
+      colEl.addEventListener('pointermove', (e) => {
+        if (!longPressState || longPressState.kind !== 'create' || e.pointerId !== longPressState.pointerId) return;
+        longPressState.lastX = e.clientX;
+        longPressState.lastY = e.clientY;
+        const dx = Math.abs(e.clientX - longPressState.startX);
+        const dy = Math.abs(e.clientY - longPressState.startY);
+        if (dx > LONG_PRESS_MOVE_LIMIT || dy > LONG_PRESS_MOVE_LIMIT) {
+          cancelLongPress();
+        }
+      });
+
+      const finishCreateLongPress = (e) => {
+        if (longPressState && longPressState.kind === 'create' && e.pointerId === longPressState.pointerId) {
+          cancelLongPress();
+        }
+        if (suppressNextClick && !activeMoveDrag && !activeCreateDrag) {
+          scheduleSuppressClear();
+        }
+      };
+
+      colEl.addEventListener('pointerup', finishCreateLongPress);
+      colEl.addEventListener('pointercancel', finishCreateLongPress);
+
       colEl.addEventListener('click', (e) => {
         if (e.target.closest('[data-vcal-task-id]')) return;
         if (consumeSuppressClick()) return;
