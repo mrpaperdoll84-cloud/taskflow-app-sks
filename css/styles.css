@@ -5326,3 +5326,304 @@ button:disabled {
     inset: -3px;
   }
 }
+
+/* =========================================================
+   リスケジュールモーダル ＆ タスクカード左スワイプ
+   ========================================================= */
+.task-card.is-swiping {
+  transition: none !important;
+  will-change: transform;
+  z-index: 2;
+}
+
+.task-card.is-swipe-returning {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.task-card::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background-color: var(--indigo-soft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 17px 17px;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.16);
+  opacity: 0;
+  transform: translate(12px, -50%) scale(0.86);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.task-card.is-swiping::after {
+  opacity: 0.92;
+  transform: translate(0, -50%) scale(0.95);
+}
+
+.task-card.is-swipe-ready::after {
+  opacity: 1;
+  background-color: var(--indigo);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.32);
+  transform: translate(0, -50%) scale(1.06);
+}
+
+.reschedule-sheet {
+  max-width: 420px;
+}
+
+.reschedule-header {
+  align-items: flex-start;
+  padding: 14px 16px 12px;
+}
+
+.reschedule-heading {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reschedule-task-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+
+.reschedule-current-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.reschedule-current-date.is-overdue {
+  color: var(--red-text);
+}
+
+.reschedule-body {
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reschedule-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reschedule-action-btn {
+  position: relative;
+  height: 62px;
+  border-radius: 14px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.reschedule-action-btn svg {
+  color: var(--indigo);
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.reschedule-action-btn.is-clear svg {
+  color: var(--text-muted);
+}
+
+.reschedule-action-btn.is-clear {
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reschedule-action-btn:hover {
+    background: var(--indigo-soft);
+    border-color: #c7d2fe;
+    color: var(--indigo-text);
+  }
+
+  .reschedule-action-btn.is-clear:hover {
+    background: var(--red-soft);
+    border-color: #fecaca;
+    color: var(--red-text);
+  }
+
+  .reschedule-action-btn.is-clear:hover svg {
+    color: var(--red-text);
+  }
+}
+
+.reschedule-action-btn:active {
+  transform: scale(0.96);
+}
+
+.reschedule-action-btn.is-current {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo-text);
+}
+
+.reschedule-action-btn.is-clear.is-current {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: var(--text-primary);
+}
+
+.reschedule-action-btn.is-clear.is-current svg {
+  color: var(--text-secondary);
+}
+
+.reschedule-picker-btn > svg,
+.reschedule-picker-btn > span {
+  pointer-events: none;
+}
+
+.reschedule-picker-btn:focus-within {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16);
+}
+
+.reschedule-date-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 16px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.reschedule-date-overlay::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.reschedule-weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.reschedule-dow-btn {
+  height: 54px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.reschedule-dow-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.reschedule-dow-btn.is-sat .reschedule-dow-label {
+  color: var(--blue-text);
+}
+
+.reschedule-dow-btn.is-sun .reschedule-dow-label {
+  color: var(--red-text);
+}
+
+.reschedule-dow-date {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reschedule-dow-btn:hover {
+    background: var(--indigo-soft);
+    border-color: #c7d2fe;
+  }
+}
+
+.reschedule-dow-btn:active {
+  transform: scale(0.95);
+}
+
+.reschedule-dow-btn.is-current {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+}
+
+.reschedule-dow-btn.is-current .reschedule-dow-label,
+.reschedule-dow-btn.is-current .reschedule-dow-date {
+  color: var(--indigo-text);
+}
+
+@media (max-width: 899px) {
+  .reschedule-sheet {
+    max-width: 100%;
+  }
+
+  .reschedule-body {
+    padding: 14px 14px 16px;
+  }
+}
+
+@media (max-width: 390px) {
+  .reschedule-quick-grid {
+    gap: 6px;
+  }
+
+  .reschedule-weekday-grid {
+    gap: 4px;
+  }
+
+  .reschedule-dow-btn {
+    height: 52px;
+    border-radius: 10px;
+  }
+}

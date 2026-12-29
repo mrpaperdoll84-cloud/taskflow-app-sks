@@ -39,6 +39,8 @@
   let newTaskDraft = null;
   let detailNewInitialSnapshot = null;
   let isRestoredNewDraft = false;
+  let reschedulingTaskId = null;
+  let suppressTaskCardClickUntil = 0;
 
   // DOM References
   const el = {};
@@ -185,6 +187,13 @@
     el.confirmModalMessage = document.getElementById('confirm-modal-message');
     el.confirmCancelBtn = document.getElementById('confirm-cancel-btn');
     el.confirmOkBtn = document.getElementById('confirm-ok-btn');
+
+    // Reschedule Modal
+    el.rescheduleModal = document.getElementById('reschedule-modal');
+    el.rescheduleModalTitle = document.getElementById('reschedule-modal-title');
+    el.rescheduleCurrentDate = document.getElementById('reschedule-current-date');
+    el.rescheduleDateInput = document.getElementById('reschedule-date-input');
+    el.rescheduleWeekdayGrid = document.getElementById('reschedule-weekday-grid');
   }
 
   /* =========================================================
@@ -1517,6 +1526,235 @@ function renderTaskCard(task, state, isSimple) {
   }
 
   /* =========================================================
+     Reschedule Modal & Swipe Left on Task Cards
+     ========================================================= */
+
+  const RESCHEDULE_WEEKDAYS = [
+    { dow: 1, label: '月', cls: '' },
+    { dow: 2, label: '火', cls: '' },
+    { dow: 3, label: '水', cls: '' },
+    { dow: 4, label: '木', cls: '' },
+    { dow: 5, label: '金', cls: '' },
+    { dow: 6, label: '土', cls: 'is-sat' },
+    { dow: 0, label: '日', cls: 'is-sun' }
+  ];
+
+  function getUpcomingDateForWeekday(targetDow, baseDateStr) {
+    const baseDate = new Date(`${baseDateStr}T00:00:00`);
+    const baseDow = baseDate.getDay();
+    const diff = (targetDow - baseDow + 7) % 7 || 7;
+    return addDays(baseDateStr, diff);
+  }
+
+  function formatShortMonthDay(dateStr) {
+    const [, m, d] = dateStr.split('-').map(Number);
+    return `${m}/${d}`;
+  }
+
+  function openRescheduleModal(taskId) {
+    if (!el.rescheduleModal) return;
+    const task = State.getState().tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
+    reschedulingTaskId = taskId;
+    const todayStr = getTodayStr();
+    const tomorrowStr = addDays(todayStr, 1);
+
+    el.rescheduleModalTitle.textContent = task.title;
+    if (task.dueDate) {
+      el.rescheduleCurrentDate.textContent = `現在: ${formatDateLabel(task.dueDate)}`;
+      el.rescheduleCurrentDate.classList.toggle('is-overdue', isOverdue(task));
+    } else {
+      el.rescheduleCurrentDate.textContent = '現在: 日付未設定';
+      el.rescheduleCurrentDate.classList.remove('is-overdue');
+    }
+
+    el.rescheduleDateInput.value = task.dueDate || '';
+
+    el.rescheduleModal.querySelectorAll('[data-reschedule-action]').forEach((btn) => {
+      const action = btn.getAttribute('data-reschedule-action');
+      const isCurrent = (action === 'today' && task.dueDate === todayStr)
+        || (action === 'tomorrow' && task.dueDate === tomorrowStr)
+        || (action === 'clear' && !task.dueDate);
+      btn.classList.toggle('is-current', isCurrent);
+    });
+
+    el.rescheduleWeekdayGrid.innerHTML = RESCHEDULE_WEEKDAYS.map(({ dow, label, cls }) => {
+      const dateStr = getUpcomingDateForWeekday(dow, todayStr);
+      const isCurrent = task.dueDate === dateStr;
+      const ariaDate = formatDateLabel(dateStr);
+      return `
+        <button
+          type="button"
+          class="reschedule-dow-btn ${cls} ${isCurrent ? 'is-current' : ''}"
+          data-reschedule-date="${dateStr}"
+          aria-label="${escapeHtml(`${label}曜日（${ariaDate}）に変更`)}"
+        >
+          <span class="reschedule-dow-label">${label}</span>
+          <span class="reschedule-dow-date">${formatShortMonthDay(dateStr)}</span>
+        </button>
+      `;
+    }).join('');
+
+    el.rescheduleModal.classList.remove('hidden');
+  }
+
+  function closeRescheduleModal() {
+    reschedulingTaskId = null;
+    el.rescheduleModal?.classList.add('hidden');
+  }
+
+  function applyReschedule(targetDate) {
+    if (el.rescheduleModal?.dataset.closing === '1') return;
+    const taskId = reschedulingTaskId;
+    if (!taskId) return;
+
+    const task = State.getState().tasks.find((t) => t.id === taskId);
+    if (!task) {
+      closeModalWithSlide(el.rescheduleModal, closeRescheduleModal);
+      return;
+    }
+
+    const prevSchedule = {
+      dueDate: task.dueDate || null,
+      isAllDay: Boolean(task.isAllDay),
+      startTime: task.startTime || null,
+      endTime: task.endTime || null
+    };
+
+    const nextDate = targetDate || null;
+    if (prevSchedule.dueDate === nextDate) {
+      closeModalWithSlide(el.rescheduleModal, closeRescheduleModal);
+      return;
+    }
+
+    const nextUpdates = nextDate
+      ? { dueDate: nextDate }
+      : { dueDate: null, isAllDay: true, startTime: null, endTime: null };
+
+    State.updateTask(taskId, nextUpdates);
+    closeModalWithSlide(el.rescheduleModal, closeRescheduleModal);
+
+    const msg = nextDate
+      ? `「${task.title}」を ${formatDateLabel(nextDate)} に変更しました`
+      : `「${task.title}」の日付を解除しました`;
+
+    showToast(msg, {
+      undoAction: () => {
+        State.updateTask(taskId, prevSchedule);
+        showToast('元のスケジュールに戻しました', { duration: 1400 });
+      }
+    });
+  }
+
+  function setupTaskCardSwipeReschedule() {
+    if (!el.taskListContainer) return;
+
+    const TRIGGER_THRESHOLD = 54;
+    const MAX_PULL = 80;
+    let startX = 0;
+    let startY = 0;
+    let activeCard = null;
+    let activeTaskId = null;
+    let lock = null; // null | 'horizontal' | 'vertical'
+    let currentOffset = 0;
+    let vibrated = false;
+
+    const resetCardVisual = (card) => {
+      if (!card) return;
+      card.classList.remove('is-swiping');
+      card.classList.add('is-swipe-returning');
+      card.style.transform = '';
+      setTimeout(() => {
+        card.classList.remove('is-swipe-returning', 'is-swipe-ready');
+      }, 240);
+    };
+
+    el.taskListContainer.addEventListener('touchstart', (e) => {
+      if (isCalendarView || e.touches.length !== 1) return;
+      if (e.target.closest('.task-check-btn')) return;
+
+      const card = e.target.closest('.task-card[data-task-id]');
+      if (!card) return;
+
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      activeCard = card;
+      activeTaskId = card.getAttribute('data-task-id');
+      lock = null;
+      currentOffset = 0;
+      vibrated = false;
+    }, { passive: true });
+
+    el.taskListContainer.addEventListener('touchmove', (e) => {
+      if (!activeCard || e.touches.length !== 1) return;
+
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+
+      if (lock === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx) * 0.85 || dx > 0) {
+          lock = 'vertical';
+          activeCard = null;
+          activeTaskId = null;
+          return;
+        }
+        lock = 'horizontal';
+        activeCard.classList.remove('is-swipe-returning');
+        activeCard.classList.add('is-swiping');
+      }
+
+      if (lock !== 'horizontal') return;
+
+      if (e.cancelable) e.preventDefault();
+
+      const rawPull = Math.max(0, -dx);
+      const damped = rawPull <= TRIGGER_THRESHOLD
+        ? rawPull
+        : TRIGGER_THRESHOLD + (rawPull - TRIGGER_THRESHOLD) * 0.35;
+      currentOffset = Math.min(MAX_PULL, damped);
+      activeCard.style.transform = `translateX(${-currentOffset}px)`;
+
+      const isReady = rawPull >= TRIGGER_THRESHOLD;
+      activeCard.classList.toggle('is-swipe-ready', isReady);
+      if (isReady && !vibrated) {
+        vibrated = true;
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(10);
+        }
+      } else if (!isReady) {
+        vibrated = false;
+      }
+    }, { passive: false });
+
+    const finishSwipe = (shouldTrigger) => {
+      if (!activeCard) return;
+      const card = activeCard;
+      const taskId = activeTaskId;
+      const wasHorizontal = lock === 'horizontal';
+      const didTrigger = shouldTrigger && wasHorizontal && card.classList.contains('is-swipe-ready');
+
+      activeCard = null;
+      activeTaskId = null;
+      lock = null;
+
+      if (wasHorizontal) {
+        resetCardVisual(card);
+        suppressTaskCardClickUntil = Date.now() + (didTrigger ? 420 : 260);
+        if (didTrigger && taskId) {
+          openRescheduleModal(taskId);
+        }
+      }
+      currentOffset = 0;
+      vibrated = false;
+    };
+
+    el.taskListContainer.addEventListener('touchend', () => finishSwipe(true), { passive: true });
+    el.taskListContainer.addEventListener('touchcancel', () => finishSwipe(false), { passive: true });
+  }
+
+  /* =========================================================
      Folder / List Editor Modal
      ========================================================= */
 
@@ -2056,6 +2294,12 @@ function renderTaskCard(task, state, isSimple) {
 
     // Task List delegation
     el.taskListContainer.addEventListener('click', (e) => {
+      if (Date.now() < suppressTaskCardClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       const checkBtn = e.target.closest('[data-action="toggle-complete"]');
       if (checkBtn) {
         e.stopPropagation();
@@ -2432,6 +2676,42 @@ function renderTaskCard(task, state, isSimple) {
       });
     });
 
+    el.rescheduleModal?.addEventListener('click', (e) => {
+      if (e.target === el.rescheduleModal) {
+        closeRescheduleModal();
+        return;
+      }
+      const actionBtn = e.target.closest('[data-reschedule-action]');
+      if (actionBtn) {
+        const action = actionBtn.getAttribute('data-reschedule-action');
+        const todayStr = getTodayStr();
+        if (action === 'today') applyReschedule(todayStr);
+        else if (action === 'tomorrow') applyReschedule(addDays(todayStr, 1));
+        else if (action === 'clear') applyReschedule(null);
+        return;
+      }
+      const dowBtn = e.target.closest('[data-reschedule-date]');
+      if (dowBtn) {
+        applyReschedule(dowBtn.getAttribute('data-reschedule-date'));
+      }
+    });
+
+    el.rescheduleDateInput?.addEventListener('click', () => {
+      if (typeof el.rescheduleDateInput.showPicker === 'function' && /firefox/i.test(navigator.userAgent)) {
+        try {
+          el.rescheduleDateInput.showPicker();
+        } catch {
+          // ブラウザ制限時は通常動作に委ねる
+        }
+      }
+    });
+
+    el.rescheduleDateInput?.addEventListener('change', () => {
+      if (el.rescheduleDateInput.value) {
+        applyReschedule(el.rescheduleDateInput.value);
+      }
+    });
+
     el.confirmModal.addEventListener('click', (e) => {
       if (e.target === el.confirmModal) closeConfirm();
     });
@@ -2441,6 +2721,8 @@ function renderTaskCard(task, state, isSimple) {
         const targetId = btn.getAttribute('data-close-modal');
         if (targetId === 'task-detail-modal') {
           closeDetailModal({ autoSave: false, saveDraft: false });
+        } else if (targetId === 'reschedule-modal') {
+          closeRescheduleModal();
         } else {
           document.getElementById(targetId)?.classList.add('hidden');
         }
@@ -2646,6 +2928,8 @@ function renderTaskCard(task, state, isSimple) {
       if (e.key !== 'Escape') return;
       if (!el.confirmModal.classList.contains('hidden')) {
         closeConfirm();
+      } else if (el.rescheduleModal && !el.rescheduleModal.classList.contains('hidden')) {
+        closeRescheduleModal();
       } else if (!el.taskDetailModal.classList.contains('hidden')) {
         closeDetailModal({ autoSave: Boolean(editingTaskId), saveDraft: !editingTaskId });
       } else if (!el.nodeEditorModal.classList.contains('hidden')) {
@@ -2670,8 +2954,10 @@ function renderTaskCard(task, state, isSimple) {
     setupModalTopSwipeClose(el.taskDetailModal, () => {
       closeDetailModal({ autoSave: Boolean(editingTaskId), saveDraft: !editingTaskId });
     });
+    setupModalTopSwipeClose(el.rescheduleModal, closeRescheduleModal);
     setupModalTopSwipeClose(el.nodeEditorModal);
     setupModalTopSwipeClose(el.settingsModal);
+    setupTaskCardSwipeReschedule();
     State.subscribe(() => renderAll());
     renderAll();
   }
