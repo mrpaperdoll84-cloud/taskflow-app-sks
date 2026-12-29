@@ -1593,22 +1593,73 @@ function renderTaskCard(task, state, isSimple) {
       }
     });
 
-    el.rescheduleWeekdayGrid.innerHTML = RESCHEDULE_WEEKDAYS.map(({ dow, label, cls }) => {
-      const dateStr = getUpcomingDateForWeekday(dow, todayStr);
-      const isCurrent = task.dueDate === dateStr;
-      const ariaDate = formatDateLabel(dateStr);
-      return `
-        <button
-          type="button"
-          class="reschedule-dow-btn ${cls} ${isCurrent ? 'is-current' : ''}"
-          data-reschedule-date="${dateStr}"
-          aria-label="${escapeHtml(`${label}曜日（${ariaDate}）に変更`)}"
-        >
-          <span class="reschedule-dow-label">${label}</span>
-          <span class="reschedule-dow-date">${formatShortMonthDay(dateStr)}</span>
-        </button>
-      `;
-    }).join('');
+    const toLocalDateStr = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const todayObj = new Date(`${todayStr}T00:00:00`);
+    const todayDowFromMon = (todayObj.getDay() + 6) % 7; // 月=0 ... 日=6
+    const thisWeekItems = [];
+    const nextWeekItems = [];
+
+    for (let i = 1; i <= 7; i += 1) {
+      const d = new Date(todayObj);
+      d.setDate(todayObj.getDate() + i);
+      const dow = d.getDay();
+      const meta = RESCHEDULE_WEEKDAYS.find((item) => item.dow === dow);
+      const dateStr = toLocalDateStr(d);
+      const entry = {
+        dateStr,
+        label: meta ? meta.label : actionDowLabels[dow],
+        cls: meta ? meta.cls : '',
+        isCurrent: task.dueDate === dateStr,
+        ariaDate: formatDateLabel(dateStr),
+      };
+
+      if (todayDowFromMon + i >= 7) {
+        nextWeekItems.push(entry);
+      } else {
+        thisWeekItems.push(entry);
+      }
+    }
+
+    const renderDowBtn = ({ dateStr, label, cls, isCurrent, ariaDate }) => `
+      <button
+        type="button"
+        class="reschedule-dow-btn ${cls} ${isCurrent ? 'is-current' : ''}"
+        data-reschedule-date="${dateStr}"
+        aria-label="${escapeHtml(`${label}曜日（${ariaDate}）に変更`)}"
+      >
+        <span class="reschedule-dow-label">${label}</span>
+        <span class="reschedule-dow-date">${formatShortMonthDay(dateStr)}</span>
+      </button>
+    `;
+
+    const renderWeekGroup = (title, items) => `
+      <div class="reschedule-week-group" style="flex: ${items.length};">
+        <div class="reschedule-week-caption">${title}</div>
+        <div class="reschedule-week-row">
+          ${items.map(renderDowBtn).join('')}
+        </div>
+      </div>
+    `;
+
+    const groupHtml = [];
+    if (thisWeekItems.length > 0) {
+      groupHtml.push(renderWeekGroup('今週', thisWeekItems));
+    }
+    if (thisWeekItems.length > 0 && nextWeekItems.length > 0) {
+      groupHtml.push('<div class="reschedule-week-divider" aria-hidden="true"></div>');
+    }
+    if (nextWeekItems.length > 0) {
+      groupHtml.push(renderWeekGroup('来週', nextWeekItems));
+    }
+
+    el.rescheduleWeekdayGrid.classList.add('is-timeline');
+    el.rescheduleWeekdayGrid.innerHTML = groupHtml.join('');
 
     el.rescheduleModal.classList.remove('hidden');
   }
