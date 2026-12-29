@@ -2044,9 +2044,9 @@ function renderTaskCard(task, state, isSimple) {
       renderAll();
     });
 
-    const shiftCalendarPeriod = (direction) => {
+    const shiftCalendarPeriod = (direction, usePageStep = false) => {
       const state = State.getState();
-      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, direction);
+      calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, direction, usePageStep);
       renderAll();
 
       if (el.calendarViewSection) {
@@ -2109,7 +2109,7 @@ function renderTaskCard(task, state, isSimple) {
 
         if (absX < 60 || absX <= absY * 1.4) return;
 
-        shiftCalendarPeriod(dx < 0 ? 1 : -1);
+        shiftCalendarPeriod(dx < 0 ? 1 : -1, true);
       }, { passive: true });
 
       el.calendarViewSection.addEventListener('touchcancel', () => {

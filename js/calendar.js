@@ -191,7 +191,7 @@
     return cursor;
   }
 
-  function shiftStartDate(weekStartStr, state, direction) {
+  function shiftStartDate(weekStartStr, state, direction, usePageStep = false) {
     const hideWeekends = Boolean(state?.settings?.hideWeekends);
     const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
     const dates = getCalendarDates(weekStartStr, dayCount, hideWeekends);
@@ -203,7 +203,8 @@
     if (dayCount === 1) {
       return addDays(weekStartStr, direction > 0 ? 1 : -1);
     }
-    return shiftCalendarDate(baseStart, direction > 0 ? 1 : -1, hideWeekends);
+    const step = usePageStep ? dayCount : 1;
+    return shiftCalendarDate(baseStart, direction > 0 ? step : -step, hideWeekends);
   }
 
   function getNavUnitLabel(state) {
