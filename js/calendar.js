@@ -590,6 +590,20 @@
       timeAxisHtml.push(`<div class="vcal-axis-compact-zone" style="top:0;height:${earlyH}px;"></div>`);
       timeAxisHtml.push(`<div class="vcal-axis-compact-zone" style="top:${lateTop}px;height:${lateH}px;"></div>`);
     }
+    const compactToggleIcon = compactHours
+      ? '<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.5 5 6 1.5 9.5 5"></polyline><polyline points="2.5 9 6 12.5 9.5 9"></polyline></svg>'
+      : '<svg width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2.5 1.8 6 5.2 9.5 1.8"></polyline><polyline points="2.5 12.2 6 8.8 9.5 12.2"></polyline></svg>';
+    const compactToggleLabel = compactHours ? '早朝・深夜を展開' : '早朝・深夜を縮小';
+    const earlyBtnTop = compactHours ? 3 : (minutesToY(EARLY_END_HOUR * 60, false) - 36);
+    const lateBtnTop = compactHours
+      ? (totalHeight - 23)
+      : (minutesToY(LATE_START_HOUR * 60, false) + 14);
+    timeAxisHtml.push(
+      `<button type="button" class="vcal-compact-toggle-btn${compactHours ? ' is-compact' : ''}" data-vcal-toggle-compact="early" style="top:${earlyBtnTop}px;" title="${compactToggleLabel}" aria-label="${compactToggleLabel}" aria-pressed="${compactHours ? 'true' : 'false'}">${compactToggleIcon}</button>`
+    );
+    timeAxisHtml.push(
+      `<button type="button" class="vcal-compact-toggle-btn${compactHours ? ' is-compact' : ''}" data-vcal-toggle-compact="late" style="top:${lateBtnTop}px;" title="${compactToggleLabel}" aria-label="${compactToggleLabel}" aria-pressed="${compactHours ? 'true' : 'false'}">${compactToggleIcon}</button>`
+    );
     for (let h = 0; h < 24; h += 1) {
       const topPx = minutesToY(h * 60, compactHours);
       let label = '';
@@ -777,6 +791,23 @@
         return;
       }
       setAllDayExpandedUI(!isAllDayExpanded);
+    });
+
+    containerEl.querySelectorAll('[data-vcal-toggle-compact]').forEach((btn) => {
+      ['pointerdown', 'touchstart', 'touchend', 'touchcancel'].forEach((type) => {
+        btn.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeResizeTaskId) {
+          clearResizeModeUI(containerEl);
+          return;
+        }
+        if (typeof callbacks.onToggleCompactHours === 'function') {
+          callbacks.onToggleCompactHours();
+        }
+      });
     });
     let activeMoveDrag = null;
     let suppressNextClick = false;

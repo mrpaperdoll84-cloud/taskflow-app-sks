@@ -686,6 +686,13 @@
         openDetailModal(taskId);
       },
       onToggleComplete,
+      onToggleCompactHours: () => {
+        const prevCompact = Boolean(State.getState().settings.calendarCompactHours);
+        const nextCompact = !prevCompact;
+        Calendar.saveScrollPosition(el.calendarViewSection);
+        Calendar.remapScrollForCompactChange(prevCompact, nextCompact);
+        State.updateSettings({ calendarCompactHours: nextCompact });
+      },
       onSelectEmptySlot: (slot) => {
         openDetailModal(null, slot);
       },
@@ -1081,7 +1088,6 @@ function renderTaskCard(task, state, isSimple) {
       el.sortGroupPopover.classList.toggle('is-calendar-mode', isCalendarView);
       const rawCalDays = state.settings.calendarDays;
       const currentCalDays = (rawCalDays === 'week' || rawCalDays === 'month') ? rawCalDays : String(Number(rawCalDays) || 7);
-      el.sortGroupPopover.classList.toggle('is-month-mode', isCalendarView && currentCalDays === 'month');
       el.sortGroupPopover.querySelectorAll('[data-cal-days]').forEach((btn) => {
         btn.classList.toggle('active', btn.getAttribute('data-cal-days') === currentCalDays);
       });
@@ -1090,10 +1096,6 @@ function renderTaskCard(task, state, isSimple) {
           ? '月〜金'
           : '月〜日';
       }
-      const isCompactHours = String(Boolean(state.settings.calendarCompactHours));
-      el.sortGroupPopover.querySelectorAll('[data-cal-compact]').forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-cal-compact') === isCompactHours);
-      });
     }
   }
 
@@ -2489,17 +2491,6 @@ function renderTaskCard(task, state, isSimple) {
           State.updateSettings({ calendarDays: nextDays });
         }
         return;
-      }
-
-      const calCompactBtn = e.target.closest('[data-cal-compact]');
-      if (calCompactBtn) {
-        const nextCompact = calCompactBtn.getAttribute('data-cal-compact') === 'true';
-        const prevCompact = Boolean(State.getState().settings.calendarCompactHours);
-        if (nextCompact !== prevCompact) {
-          Calendar.saveScrollPosition(el.calendarViewSection);
-          Calendar.remapScrollForCompactChange(prevCompact, nextCompact);
-          State.updateSettings({ calendarCompactHours: nextCompact });
-        }
       }
     });
 

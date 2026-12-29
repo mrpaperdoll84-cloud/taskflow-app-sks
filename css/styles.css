@@ -4640,8 +4640,7 @@ button:disabled {
    表示設定ポップオーバー：リスト用・カレンダー用の出し分け
    ========================================================= */
 .fab-popover.is-calendar-mode [data-list-only],
-.fab-popover:not(.is-calendar-mode) [data-cal-only],
-.fab-popover.is-month-mode [data-cal-vertical-only] {
+.fab-popover:not(.is-calendar-mode) [data-cal-only] {
   display: none !important;
 }
 
@@ -4813,6 +4812,40 @@ button:disabled {
 .vcal-time-label.is-zone-boundary {
   color: var(--text-secondary);
   font-weight: 700;
+}
+
+.vcal-compact-toggle-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vcal-compact-toggle-btn.is-compact {
+  color: var(--indigo-text);
+  background: rgba(238, 242, 255, 0.92);
+  border-color: rgba(99, 102, 241, 0.32);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vcal-compact-toggle-btn:hover {
+    color: var(--indigo-text);
+    background: var(--indigo-soft);
+    border-color: rgba(99, 102, 241, 0.42);
+  }
 }
 
 .vcal-hour-line.is-compact-hour {
