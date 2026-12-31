@@ -361,6 +361,59 @@
             </button>
           </div>
 
+          <!-- モバイル専用：センタージェスチャーボタン -->
+          <button
+            id="mobile-center-btn"
+            class="fab-center-btn mobile-only"
+            type="button"
+            title="タップで表示切替 / スワイプで操作"
+            aria-label="週間カレンダーに切り替え（左右・上下スワイプ対応）"
+            aria-pressed="false"
+          >
+            <span class="fab-center-handle" aria-hidden="true"></span>
+            <span class="fab-center-hint fab-center-hint-left" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <line x1="9" y1="4" x2="9" y2="20"></line>
+              </svg>
+              <svg class="fab-center-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
+            <span class="fab-center-sep" aria-hidden="true"></span>
+            <span class="fab-center-main" aria-hidden="true">
+              <svg id="center-icon-calendar" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <line x1="10" y1="10" x2="10" y2="22"></line>
+                <line x1="15" y1="10" x2="15" y2="22"></line>
+              </svg>
+              <svg id="center-icon-list" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+              </svg>
+            </span>
+            <span class="fab-center-sep" aria-hidden="true"></span>
+            <span class="fab-center-hint fab-center-hint-right" aria-hidden="true">
+              <svg class="fab-center-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                <line x1="16" y1="3" x2="16" y2="7"></line>
+                <line x1="8" y1="3" x2="8" y2="7"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <circle cx="12" cy="15.5" r="2" fill="currentColor" stroke="none"></circle>
+              </svg>
+            </span>
+          </button>
+
           <!-- 4番目（一番右）：新規追加 ＋ 最上部へ戻るボタン -->
           <div class="fab-primary-stack">
             <button id="scroll-to-top-btn" class="fab-scroll-top hidden" type="button" title="最上部（今日）へ戻る" aria-label="最上部（今日）へ戻る">

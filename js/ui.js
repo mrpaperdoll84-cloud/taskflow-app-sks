@@ -75,6 +75,9 @@
     el.toggleCalendarViewBtn = document.getElementById('toggle-calendar-view-btn');
     el.calIconCalendar = document.getElementById('cal-icon-calendar');
     el.calIconList = document.getElementById('cal-icon-list');
+    el.mobileCenterBtn = document.getElementById('mobile-center-btn');
+    el.centerIconCalendar = document.getElementById('center-icon-calendar');
+    el.centerIconList = document.getElementById('center-icon-list');
     el.headerDetailAddBtn = document.getElementById('header-detail-add-btn');
 
     el.backupBanner = document.getElementById('backup-banner');
@@ -589,6 +592,19 @@
       el.toggleCalendarViewBtn.title = isCalendarView ? 'タスク一覧に戻る' : '週間カレンダーに切り替え';
       el.calIconCalendar?.classList.toggle('hidden', isCalendarView);
       el.calIconList?.classList.toggle('hidden', !isCalendarView);
+    }
+
+    if (el.mobileCenterBtn) {
+      el.mobileCenterBtn.classList.toggle('is-calendar-mode', isCalendarView);
+      el.mobileCenterBtn.setAttribute('aria-pressed', String(isCalendarView));
+      el.mobileCenterBtn.setAttribute(
+        'aria-label',
+        isCalendarView
+          ? 'タスク一覧に戻る（左右・上下スワイプ対応）'
+          : '週間カレンダーに切り替え（左右・上下スワイプ対応）'
+      );
+      el.centerIconCalendar?.classList.toggle('hidden', isCalendarView);
+      el.centerIconList?.classList.toggle('hidden', !isCalendarView);
     }
   }
 
@@ -2325,7 +2341,7 @@ function renderTaskCard(task, state, isSimple) {
       });
     });
 
-    el.toggleCalendarViewBtn?.addEventListener('click', () => {
+    const toggleCalendarView = () => {
       el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
       if (isCalendarView) {
         Calendar.saveScrollPosition(el.calendarViewSection);
@@ -2336,7 +2352,29 @@ function renderTaskCard(task, state, isSimple) {
         isCalendarView = true;
       }
       renderAll();
-    });
+    };
+
+    // センターボタンを右から左へスワイプしたときの動作（変更したい場合はここを書き換え）
+    const handleCenterSwipeLeft = () => {
+      const todayStr = getTodayStr();
+      if (isCalendarView) {
+        calendarWeekStart = todayStr;
+        calendarSelectedDate = todayStr;
+        renderAll();
+        showToast('今日を表示しました', { duration: 1200 });
+      } else {
+        const state = State.getState();
+        const isAlreadyToday = state.activeNav.type === 'smart' && state.activeNav.id === 'today';
+        if (isAlreadyToday) {
+          el.mainScroll?.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          State.setActiveNav('smart', 'today');
+          el.mainScroll?.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      }
+    };
+
+    el.toggleCalendarViewBtn?.addEventListener('click', toggleCalendarView);
 
     el.calPrevBtn?.addEventListener('click', () => {
       shiftCalendarPeriod(-1);
@@ -2465,44 +2503,106 @@ function renderTaskCard(task, state, isSimple) {
       el.sortGroupPopover.classList.toggle('hidden');
     });
 
-    // 最下部ボタンバー（濃い青）を下から上にスライドしたら表示設定モーダルを開く
-    const fabRowEl = document.querySelector('.fab-row');
-    if (fabRowEl) {
-      let fabSwipeStartX = 0;
-      let fabSwipeStartY = 0;
-      let fabSwipeActive = false;
+    // モバイル専用センターボタン：タップで表示切替・4方向スワイプで各種操作（アニメーションなし）
+    if (el.mobileCenterBtn) {
+      const btn = el.mobileCenterBtn;
+      const SWIPE_TRIGGER = 26;
+      const AXIS_LOCK = 8;
 
-      fabRowEl.addEventListener('touchstart', (e) => {
+      let startX = 0;
+      let startY = 0;
+      let lastDx = 0;
+      let lastDy = 0;
+      let axis = null; // null | 'x' | 'y'
+      let tracking = false;
+      let suppressClickUntil = 0;
+
+      const resetTracking = () => {
+        tracking = false;
+        axis = null;
+      };
+
+      btn.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1) {
-          fabSwipeActive = false;
+          resetTracking();
           return;
         }
-        fabSwipeStartX = e.touches[0].clientX;
-        fabSwipeStartY = e.touches[0].clientY;
-        fabSwipeActive = true;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        lastDx = 0;
+        lastDy = 0;
+        axis = null;
+        tracking = true;
       }, { passive: true });
 
-      fabRowEl.addEventListener('touchend', (e) => {
-        if (!fabSwipeActive || e.changedTouches.length !== 1) {
-          fabSwipeActive = false;
-          return;
+      btn.addEventListener('touchmove', (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        lastDx = dx;
+        lastDy = dy;
+
+        if (axis === null) {
+          if (Math.abs(dx) < AXIS_LOCK && Math.abs(dy) < AXIS_LOCK) return;
+          axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
         }
-        fabSwipeActive = false;
 
-        const dx = e.changedTouches[0].clientX - fabSwipeStartX;
-        const dy = e.changedTouches[0].clientY - fabSwipeStartY;
+        // スワイプ中に画面スクロールが割り込まないよう抑止
+        if (e.cancelable) e.preventDefault();
+      }, { passive: false });
 
-        // 上方向（dy < -35）かつ横移動より縦移動が大きいときだけ開く
-        if (dy < -35 && Math.abs(dy) > Math.abs(dx) * 1.2) {
-          if (el.sortGroupPopover.classList.contains('hidden')) {
-            el.sortGroupPopover.classList.remove('hidden');
+      btn.addEventListener('touchend', () => {
+        if (!tracking) return;
+        const finalAxis = axis;
+        const dx = lastDx;
+        const dy = lastDy;
+        resetTracking();
+
+        if (!finalAxis) return; // 通常のタップ（click）に任せる
+
+        suppressClickUntil = Date.now() + 350;
+        const isOpen = !el.sortGroupPopover.classList.contains('hidden');
+
+        if (finalAxis === 'x') {
+          if (dx >= SWIPE_TRIGGER) {
+            if (isOpen) el.sortGroupPopover.classList.add('hidden');
+            openSidebar();
+          } else if (dx <= -SWIPE_TRIGGER) {
+            if (isOpen) el.sortGroupPopover.classList.add('hidden');
+            handleCenterSwipeLeft();
+          }
+        } else if (!isOpen && dy <= -SWIPE_TRIGGER) {
+          el.sortGroupPopover.classList.remove('is-closing', 'hidden');
+        } else if (isOpen && dy >= SWIPE_TRIGGER) {
+          if (!el.sortGroupPopover.classList.contains('is-closing')) {
+            el.sortGroupPopover.classList.add('is-closing');
+            setTimeout(() => {
+              el.sortGroupPopover.classList.remove('is-closing');
+              el.sortGroupPopover.classList.add('hidden');
+            }, 180);
           }
         }
       }, { passive: true });
 
-      fabRowEl.addEventListener('touchcancel', () => {
-        fabSwipeActive = false;
+      btn.addEventListener('touchcancel', () => {
+        if (axis) suppressClickUntil = Date.now() + 350;
+        resetTracking();
       }, { passive: true });
+
+      btn.addEventListener('click', (e) => {
+        if (Date.now() < suppressClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        e.stopPropagation();
+        if (!el.sortGroupPopover.classList.contains('hidden')) {
+          el.sortGroupPopover.classList.add('hidden');
+          return;
+        }
+        toggleCalendarView();
+      });
     }
 
     el.sortGroupPopover.addEventListener('click', (e) => {

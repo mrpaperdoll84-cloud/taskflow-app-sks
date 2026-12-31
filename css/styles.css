@@ -1496,6 +1496,22 @@ button:disabled {
   }
 }
 
+.fab-popover.is-closing {
+  animation: slideDownPopover 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes slideDownPopover {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
 @keyframes popIn {
   from {
     opacity: 0;
@@ -2437,37 +2453,116 @@ button:disabled {
     left: 12px;
     right: 12px;
     bottom: calc(12px + var(--safe-bottom));
+    pointer-events: none;
+  }
+
+  .fab-dock:has(.fab-popover:not(.hidden))::before {
+    pointer-events: auto;
+  }
+
+  .fab-dock:has(.fab-popover.is-calendar-mode:not(.hidden))::before {
+    pointer-events: none;
+  }
+
+  .fab-dock .fab-popover {
+    pointer-events: auto;
   }
 
   .fab-row {
+    position: relative;
     width: 100%;
     padding: 5px;
     gap: 6px;
-    border-radius: var(--radius-full);
-    background: #313e54;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+    justify-content: flex-end;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
   }
 
   .fab-pill-group {
-    display: contents;
+    display: none !important;
   }
 
-  .fab-pill-divider {
-    display: none;
-  }
-
-  .fab-pill-btn {
-    flex: 1;
-    width: auto;
+  .fab-center-btn {
+    position: absolute;
+    left: 50%;
+    bottom: 5px;
+    width: clamp(134px, 38vw, 176px);
     height: 46px;
+    padding: 0 11px;
     border-radius: var(--radius-full);
+    background: #313e54;
     color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.26);
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transform: translateX(-50%);
+  }
+
+  .fab-center-btn:active:not(:disabled) {
+    background: #283346;
+    transform: translateX(-50%);
+  }
+
+  .fab-center-handle {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 2.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.34);
+    pointer-events: none;
+  }
+
+  .fab-dock:has(.fab-popover:not(.hidden)) .fab-center-handle {
+    width: 30px;
+    background: rgba(165, 180, 252, 0.92);
+  }
+
+  .fab-center-main {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 24px;
+    margin-top: 3px;
+  }
+
+  .fab-center-sep {
+    width: 1px;
+    height: 18px;
+    margin-top: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+  }
+
+  .fab-center-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    margin-top: 3px;
+    color: rgba(255, 255, 255, 0.56);
+    pointer-events: none;
+  }
+
+  .fab-center-chevron {
+    color: rgba(255, 255, 255, 0.38);
   }
 
   .fab-primary-stack {
-    flex: 1;
+    flex: 0 0 calc((100% - 18px) / 4);
     display: flex;
+    pointer-events: auto;
   }
 
   .fab-scroll-top {
@@ -6543,31 +6638,4 @@ button:disabled {
     gap: 8px;
     padding: 2px 4px;
   }
-
-  /* =========================================================
-   最下部バーの上スワイプで表示設定モーダルを開く＆左端を空白化
-   ========================================================= */
-.fab-row {
-  position: relative;
-  touch-action: pan-x;
-}
-
-/* バー上部中央のグラブハンドル（引き上げられる目印） */
-.fab-row::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 36px;
-  height: 4px;
-  border-radius: 999px;
-  background-color: rgba(148, 163, 184, 0.55);
-  pointer-events: none;
-}
-
-#toggle-sort-group-btn {
-  visibility: hidden;
-  pointer-events: none;
-}
 }
