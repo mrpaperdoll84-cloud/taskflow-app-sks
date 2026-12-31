@@ -6418,3 +6418,86 @@ button:disabled {
 #task-detail-modal .detail-allday-pill .switch input:checked + .switch-slider::before {
   transform: translateX(16px);
 }
+
+/* =========================================================
+   スマホ表示：表示設定ポップオーバーを横長・整列最適化
+   ========================================================= */
+@media (max-width: 899px) {
+  .fab-popover {
+    width: 100%;
+    padding: 10px 12px;
+  }
+
+  .fab-popover .popover-divider {
+    margin: 7px 0;
+  }
+
+  /* リスト側：ラベル幅を揃えて縦一列に整列（カレンダーの早朝/深夜行は除外） */
+  .fab-popover:not(.is-calendar-mode) .popover-inline-row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fab-popover:not(.is-calendar-mode) .popover-seg-compact {
+    width: 100%;
+    max-width: none;
+  }
+
+  /* カレンダー側：「週｜月」を均等幅・中央寄せ＋中央仕切り線 */
+  .popover-cal-period-row {
+    position: relative;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .popover-cal-period-row::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 50%;
+    width: 1px;
+    background: var(--border-light);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .popover-cal-week-btn {
+    justify-content: center;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .popover-cal-hours {
+    width: 156px;
+  }
+
+  /* リスト・カレンダー共通：「完了｜土日」を均等幅・中央寄せ＋中央仕切り線 */
+  .fab-popover .popover-pill-pair-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .fab-popover .popover-pill-pair-row::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 50%;
+    width: 1px;
+    background: var(--border-subtle);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .fab-popover .popover-pill-item {
+    width: 100%;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 4px;
+  }
