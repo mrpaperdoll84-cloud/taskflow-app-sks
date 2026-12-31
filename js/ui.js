@@ -101,7 +101,6 @@
     el.groupByCurrentText = document.getElementById('group-by-current-text');
     el.sortScopeText = document.getElementById('sort-scope-text');
     el.sortDirToggleBtn = document.getElementById('sort-dir-toggle-btn');
-    el.sortDirIcon = document.getElementById('sort-dir-icon');
     el.sortDirLabel = document.getElementById('sort-dir-label');
     el.toggleHideWeekends = document.getElementById('toggle-hide-weekends');
     el.calWeekSubLabel = document.getElementById('cal-week-sub-label');
@@ -1110,16 +1109,14 @@ function renderTaskCard(task, state, isSimple) {
       btn.classList.toggle('active', isPrioritySort ? key === 'priority' : key === 'time');
     });
 
-    if (el.sortDirIcon && el.sortDirLabel) {
-      const sortMeta = {
-        time_asc: { icon: '↑', label: '早い順' },
-        time_desc: { icon: '↓', label: '遅い順' },
-        priority_desc: { icon: '↓', label: '高い順' },
-        priority_asc: { icon: '↑', label: '低い順' }
+    if (el.sortDirLabel) {
+      const sortLabels = {
+        time_asc: '昇順',
+        time_desc: '降順',
+        priority_desc: '高い順',
+        priority_asc: '低い順'
       };
-      const meta = sortMeta[sortBy] || sortMeta.time_asc;
-      el.sortDirIcon.textContent = meta.icon;
-      el.sortDirLabel.textContent = meta.label;
+      el.sortDirLabel.textContent = sortLabels[sortBy] || sortLabels.time_asc;
     }
 
     el.sortGroupPopover.querySelectorAll('[data-view-mode]').forEach((btn) => {

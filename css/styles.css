@@ -6713,9 +6713,9 @@ button:disabled {
 
 .popover-sort-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(92px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .popover-sort-keys {
@@ -6742,34 +6742,49 @@ button:disabled {
   box-shadow: none;
 }
 
-.popover-sort-dir-btn {
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 12px;
+.popover-sort-dir-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.popover-sort-dir-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 15px;
+  line-height: 1;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  white-space: nowrap;
   box-shadow: var(--shadow-xs);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
-.popover-sort-dir-btn:hover {
+.popover-sort-dir-wrap:hover .popover-sort-dir-icon-box {
   background: var(--bg-subtle);
   border-color: #cbd5e1;
 }
 
-.popover-sort-dir-btn:active:not(:disabled) {
-  transform: scale(0.98);
+.popover-sort-dir-wrap:active .popover-sort-dir-icon-box {
+  transform: scale(0.95);
 }
 
-.popover-sort-dir-icon {
-  font-size: 13px;
-  line-height: 1;
-  font-weight: 800;
+.popover-sort-dir-label {
+  min-width: 3em;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
