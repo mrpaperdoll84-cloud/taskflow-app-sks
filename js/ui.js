@@ -871,7 +871,7 @@
       const isTimeSort = state.settings.sortBy === 'time_asc' || state.settings.sortBy === 'time_desc';
       const isDateContext = state.settings.groupBy === 'date'
         || (state.activeNav.type === 'smart' && (state.activeNav.id === 'today' || state.activeNav.id === 'tomorrow'));
-      const shouldShowDivider = isTimeSort && isDateContext && group.key !== 'unscheduled';
+      const shouldShowDivider = isTimeSort && isNext7View && isDateContext && group.key !== 'unscheduled' && group.key !== 'overdue';
 
       let cardsHtml = '';
       if (!isCollapsed && !isCardsCollapsed) {
