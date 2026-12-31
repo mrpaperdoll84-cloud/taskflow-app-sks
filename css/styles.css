@@ -6124,3 +6124,282 @@ button:disabled {
     padding: 10px 10px 0;
   }
 }
+
+/* =========================================================
+   タスク詳細モーダル：日付・時間分離＆ミニマル固定スロットUI
+   ========================================================= */
+
+/* 1つの大枠を解除し、日付ゾーンと時間ゾーンを余白で分離 */
+#task-detail-modal .detail-schedule-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 日付ゾーン（クイック日付＋日付入力＋省スペース繰り返し） */
+#task-detail-modal .detail-date-zone {
+  background: #f4f6fa;
+  border-radius: 14px;
+  padding: 10px;
+}
+
+#task-detail-modal .detail-date-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#task-detail-modal .detail-date-chips .choice-chip {
+  height: 40px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+#task-detail-modal .detail-schedule-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+#task-detail-modal .detail-date-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+#task-detail-modal .detail-date-wrap .form-input {
+  height: 44px;
+  padding: 0 38px 0 12px;
+  font-size: 16px; /* iOS Safariの勝手な自動拡大を防止しつつ見やすく */
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 日付が空のときは不要な「×」ボタンを隠してスッキリ表示 */
+#task-detail-modal .date-input-wrap.is-empty .input-clear-btn {
+  display: none;
+}
+
+#task-detail-modal .date-input-wrap.is-empty .form-input {
+  padding-right: 12px;
+}
+
+/* 繰り返しボタン（未設定時はアイコンのみ、設定時だけラベル表示） */
+#task-detail-modal .detail-recur-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: var(--text-muted);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#task-detail-modal .detail-recur-chip:not(.is-active) {
+  padding: 0;
+}
+
+#task-detail-modal .detail-recur-chip.is-active {
+  background: var(--indigo-soft);
+  border-color: var(--indigo);
+  color: var(--indigo-text);
+}
+
+#task-detail-modal .detail-recur-chip:focus-within {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+#task-detail-modal .detail-recur-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#task-detail-modal .detail-recur-label:empty {
+  display: none;
+}
+
+#task-detail-modal .detail-recur-native-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 16px;
+}
+
+/* 時間ゾーン（常に高さ48px固定で下のメモや保存ボタンを動かさない） */
+#task-detail-modal .detail-time-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+}
+
+#task-detail-modal .detail-time-card {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid rgba(79, 70, 229, 0.32);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  display: flex;
+  align-items: center;
+  opacity: 1;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#task-detail-modal .detail-time-card:not(.is-disabled):focus-within {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
+#task-detail-modal .detail-time-card.is-disabled {
+  background: #f4f6fa;
+  border: 1.5px dashed #cbd5e1;
+  box-shadow: none;
+  opacity: 1;
+  cursor: pointer;
+}
+
+#task-detail-modal .detail-time-row {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 0;
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
+#task-detail-modal .detail-time-card.is-disabled .detail-time-row {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#task-detail-modal .detail-time-row .form-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+#task-detail-modal .detail-time-row .form-input::-webkit-date-and-time-value {
+  text-align: center;
+}
+
+#task-detail-modal .detail-time-row .form-input:focus {
+  background: var(--indigo-soft);
+  box-shadow: none;
+}
+
+#task-detail-modal .detail-time-sep {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* 終日ON時のプレースホルダー表示（同位置クロスフェード） */
+#task-detail-modal .detail-time-allday-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+#task-detail-modal .detail-time-card.is-disabled .detail-time-allday-cover {
+  opacity: 1;
+}
+
+/* 終日トグル（時間枠と同じ高さ48px・位置完全固定） */
+#task-detail-modal .detail-allday-pill {
+  height: 48px;
+  margin-left: 0;
+  padding: 0 11px 0 13px;
+  gap: 8px;
+  border-radius: 14px;
+  background: #f4f6fa;
+  border: 1.5px solid transparent;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+#task-detail-modal .detail-allday-pill:has(input:checked) {
+  background: var(--indigo-soft);
+  border-color: rgba(79, 70, 229, 0.24);
+}
+
+#task-detail-modal .detail-allday-pill .detail-switch-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+#task-detail-modal .detail-allday-pill:has(input:checked) .detail-switch-text {
+  color: var(--indigo-text);
+}
+
+#task-detail-modal .detail-allday-pill .switch {
+  width: 38px;
+  height: 22px;
+}
+
+#task-detail-modal .detail-allday-pill .switch-slider::before {
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  bottom: 3px;
+}
+
+#task-detail-modal .detail-allday-pill .switch input:checked + .switch-slider::before {
+  transform: translateX(16px);
+}

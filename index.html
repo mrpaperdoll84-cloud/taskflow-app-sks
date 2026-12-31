@@ -471,41 +471,54 @@
 
         <div id="detail-date-suggest" class="date-suggest-bar hidden" aria-live="polite"></div>
 
-        <!-- 3. スケジュール統合パネル（クイック日付・日付・繰り返し・終日・時間） -->
+        <!-- 3. スケジュール（日付ゾーンと時間ゾーンを分離） -->
         <div class="form-card detail-schedule-card">
-          <div class="detail-date-chips">
-            <button type="button" class="choice-chip" data-detail-date="today">今日</button>
-            <button type="button" class="choice-chip" data-detail-date="tomorrow">明日</button>
-            <button type="button" class="choice-chip" data-detail-date="next_monday">来週</button>
-          </div>
-          <div class="detail-schedule-top">
-            <div class="input-with-clear detail-date-wrap date-input-wrap">
-              <input id="detail-due-date" type="date" class="form-input" aria-label="予定日" />
-              <span class="date-placeholder-label" aria-hidden="true">年/月/日</span>
-              <button id="detail-clear-date-btn" class="input-clear-btn" type="button" title="日付を解除" aria-label="日付を解除">×</button>
+          <!-- 日付ゾーン -->
+          <div class="detail-date-zone">
+            <div class="detail-date-chips">
+              <button type="button" class="choice-chip" data-detail-date="today">今日</button>
+              <button type="button" class="choice-chip" data-detail-date="tomorrow">明日</button>
+              <button type="button" class="choice-chip" data-detail-date="next_monday">来週</button>
             </div>
-            <select id="detail-recurrence" class="form-select detail-recur-select" aria-label="繰り返し">
-              <option value="none">繰り返しなし</option>
-              <option value="daily">毎日</option>
-              <option value="weekdays">平日</option>
-              <option value="weekly">毎週</option>
-              <option value="monthly">毎月</option>
-            </select>
+            <div class="detail-schedule-top">
+              <div class="input-with-clear detail-date-wrap date-input-wrap">
+                <input id="detail-due-date" type="date" class="form-input" aria-label="予定日" />
+                <span class="date-placeholder-label" aria-hidden="true">年/月/日</span>
+                <button id="detail-clear-date-btn" class="input-clear-btn" type="button" title="日付を解除" aria-label="日付を解除">×</button>
+              </div>
+              <div id="detail-recurrence-wrap" class="detail-recur-chip" title="繰り返し">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="17 1 21 5 17 9"></polyline>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                  <polyline points="7 23 3 19 7 15"></polyline>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                </svg>
+                <span id="detail-recurrence-label" class="detail-recur-label"></span>
+                <select id="detail-recurrence" class="detail-recur-native-overlay" aria-label="繰り返し">
+                  <option value="none">繰り返しなし</option>
+                  <option value="daily">毎日</option>
+                  <option value="weekdays">平日</option>
+                  <option value="weekly">毎週</option>
+                  <option value="monthly">毎月</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div class="detail-schedule-subrow">
-            <div class="detail-duration-group">
-              <span class="duration-text" title="所要時間">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <!-- 時間ゾーン（固定高さで視線移動ゼロ） -->
+          <div class="detail-time-zone">
+            <div id="detail-time-fields" class="detail-time-card is-disabled">
+              <div class="detail-time-row">
+                <input id="detail-start-time" type="time" class="form-input" aria-label="開始時刻" />
+                <span class="detail-time-sep">〜</span>
+                <input id="detail-end-time" type="time" class="form-input" aria-label="終了時刻" />
+              </div>
+              <div class="detail-time-allday-cover" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10"></circle>
                   <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                <span id="detail-duration-text">--</span>
-              </span>
-              <div class="duration-presets">
-                <button type="button" class="chip-mini" data-duration-preset="30">30m</button>
-                <button type="button" class="chip-mini" data-duration-preset="60">1h</button>
-                <button type="button" class="chip-mini" data-duration-preset="90">1.5h</button>
+                <span>--:-- 〜 --:--</span>
               </div>
             </div>
             <label class="detail-switch-pill detail-allday-pill" for="detail-all-day">
@@ -515,14 +528,6 @@
                 <span class="switch-slider"></span>
               </span>
             </label>
-          </div>
-
-          <div id="detail-time-fields" class="detail-time-card">
-            <div class="detail-time-row">
-              <input id="detail-start-time" type="time" class="form-input" aria-label="開始時刻" />
-              <span class="detail-time-sep">〜</span>
-              <input id="detail-end-time" type="time" class="form-input" aria-label="終了時刻" />
-            </div>
           </div>
         </div>
 

@@ -126,6 +126,8 @@
     el.detailPriorityIcon = document.getElementById('detail-priority-icon');
     el.detailPriorityGroup = document.getElementById('detail-priority-group');
     el.detailRecurrence = document.getElementById('detail-recurrence');
+    el.detailRecurrenceWrap = document.getElementById('detail-recurrence-wrap');
+    el.detailRecurrenceLabel = document.getElementById('detail-recurrence-label');
     el.detailWaiting = document.getElementById('detail-waiting');
     el.detailMemo = document.getElementById('detail-memo');
     el.detailAutosaveHint = document.getElementById('detail-autosave-hint');
@@ -1382,6 +1384,7 @@ function renderTaskCard(task, state, isSimple) {
       syncDetailTimeVisibility();
       detailNewInitialSnapshot = JSON.stringify(collectRawDetailDraftPayload());
     }
+    syncDetailRecurrenceChip();
     renderDateSuggestionBar(el.detailTitle, el.detailDateSuggest, el.detailDueDate.value); //
     el.taskDetailModal.classList.remove('hidden');
     if (!taskId) {
@@ -1432,7 +1435,16 @@ function renderTaskCard(task, state, isSimple) {
     syncDetailDateChips();
   }
 
+  function syncDetailRecurrenceChip() {
+    if (!el.detailRecurrence || !el.detailRecurrenceWrap || !el.detailRecurrenceLabel) return;
+    const val = el.detailRecurrence.value || 'none';
+    const isActive = val !== 'none';
+    el.detailRecurrenceWrap.classList.toggle('is-active', isActive);
+    el.detailRecurrenceLabel.textContent = isActive ? (RECURRENCE_LABELS[val] || val) : '';
+  }
+
   function updateDurationPreview() {
+    if (!el.detailDurationText) return;
     const dur = getDurationMinutes(el.detailStartTime.value, el.detailEndTime.value);
     if (!dur) {
       el.detailDurationText.textContent = '--';
@@ -2540,6 +2552,10 @@ function renderTaskCard(task, state, isSimple) {
     el.detailDueDate.addEventListener('change', () => {
       syncDetailTimeVisibility();
       renderDateSuggestionBar(el.detailTitle, el.detailDateSuggest, el.detailDueDate.value);
+    });
+
+    el.detailRecurrence.addEventListener('change', () => {
+      syncDetailRecurrenceChip();
     });
 
     el.detailTitle.addEventListener('input', () => {
