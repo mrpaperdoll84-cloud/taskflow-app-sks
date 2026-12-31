@@ -99,6 +99,10 @@
     el.sortGroupPopover = document.getElementById('sort-group-popover');
     el.groupByCurrentLabel = document.getElementById('group-by-current-label');
     el.groupByCurrentText = document.getElementById('group-by-current-text');
+    el.sortScopeText = document.getElementById('sort-scope-text');
+    el.sortDirToggleBtn = document.getElementById('sort-dir-toggle-btn');
+    el.sortDirIcon = document.getElementById('sort-dir-icon');
+    el.sortDirLabel = document.getElementById('sort-dir-label');
     el.toggleHideWeekends = document.getElementById('toggle-hide-weekends');
     el.calWeekSubLabel = document.getElementById('cal-week-sub-label');
 
@@ -1089,10 +1093,34 @@ function renderTaskCard(task, state, isSimple) {
       el.groupByCurrentText.textContent = groupLabels[currentGroup] || '日付';
     }
 
+    const scopeLabels = {
+      none: '',
+      date: '各日付内',
+      list: '各リスト内',
+      priority: '各優先度内'
+    };
+    if (el.sortScopeText) {
+      el.sortScopeText.textContent = scopeLabels[currentGroup] ?? '';
+    }
+
     const sortBy = state.settings.sortBy || 'time_asc';
-    el.sortGroupPopover.querySelectorAll('[data-sort]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-sort') === sortBy);
+    const isPrioritySort = sortBy === 'priority_desc' || sortBy === 'priority_asc';
+    el.sortGroupPopover.querySelectorAll('[data-sort-key]').forEach((btn) => {
+      const key = btn.getAttribute('data-sort-key');
+      btn.classList.toggle('active', isPrioritySort ? key === 'priority' : key === 'time');
     });
+
+    if (el.sortDirIcon && el.sortDirLabel) {
+      const sortMeta = {
+        time_asc: { icon: '↑', label: '早い順' },
+        time_desc: { icon: '↓', label: '遅い順' },
+        priority_desc: { icon: '↓', label: '高い順' },
+        priority_asc: { icon: '↑', label: '低い順' }
+      };
+      const meta = sortMeta[sortBy] || sortMeta.time_asc;
+      el.sortDirIcon.textContent = meta.icon;
+      el.sortDirLabel.textContent = meta.label;
+    }
 
     el.sortGroupPopover.querySelectorAll('[data-view-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-view-mode') === (state.settings.viewMode || 'detailed'));
@@ -2602,9 +2630,28 @@ function renderTaskCard(task, state, isSimple) {
         State.updateSettings({ groupBy: groupBtn.getAttribute('data-group') });
         return;
       }
-      const sortBtn = e.target.closest('[data-sort]');
-      if (sortBtn) {
-        State.updateSettings({ sortBy: sortBtn.getAttribute('data-sort') });
+      const sortKeyBtn = e.target.closest('[data-sort-key]');
+      if (sortKeyBtn) {
+        const key = sortKeyBtn.getAttribute('data-sort-key');
+        const currentSort = State.getState().settings.sortBy || 'time_asc';
+        const isCurrentlyPriority = currentSort === 'priority_desc' || currentSort === 'priority_asc';
+        if (key === 'time' && isCurrentlyPriority) {
+          State.updateSettings({ sortBy: 'time_asc' });
+        } else if (key === 'priority' && !isCurrentlyPriority) {
+          State.updateSettings({ sortBy: 'priority_desc' });
+        }
+        return;
+      }
+      const sortDirBtn = e.target.closest('[data-sort-dir-toggle]');
+      if (sortDirBtn) {
+        const currentSort = State.getState().settings.sortBy || 'time_asc';
+        const nextSortMap = {
+          time_asc: 'time_desc',
+          time_desc: 'time_asc',
+          priority_desc: 'priority_asc',
+          priority_asc: 'priority_desc'
+        };
+        State.updateSettings({ sortBy: nextSortMap[currentSort] || 'time_desc' });
         return;
       }
       const viewModeBtn = e.target.closest('[data-view-mode]');

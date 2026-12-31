@@ -259,21 +259,21 @@
 
           <div class="popover-divider" data-list-only></div>
 
-          <!-- 2行目：並び替え（表示形式と同じセグメント2択） -->
+          <!-- 2行目：並び替え（日程/優先度の選択＋順序切替ボタン） -->
           <div class="popover-section" data-list-only>
-            <div class="popover-inline-row">
-              <span class="popover-row-label">日　程</span>
-              <div class="segmented-group popover-seg-compact">
-                <button type="button" class="seg-btn" data-sort="time_asc">早い順</button>
-                <button type="button" class="seg-btn" data-sort="time_desc">遅い順</button>
-              </div>
+            <div class="popover-sort-header">
+              <span class="popover-row-label">並び替え</span>
+              <span id="sort-scope-text" class="popover-sort-scope">各日付内</span>
             </div>
-            <div class="popover-inline-row">
-              <span class="popover-row-label">優先度</span>
-              <div class="segmented-group popover-seg-compact">
-                <button type="button" class="seg-btn" data-sort="priority_desc">高い順</button>
-                <button type="button" class="seg-btn" data-sort="priority_asc">低い順</button>
+            <div class="popover-sort-controls">
+              <div class="segmented-group popover-sort-keys" role="group" aria-label="並び替え項目">
+                <button type="button" class="seg-btn" data-sort-key="time">日程</button>
+                <button type="button" class="seg-btn" data-sort-key="priority">優先度</button>
               </div>
+              <button type="button" id="sort-dir-toggle-btn" class="popover-sort-dir-btn" data-sort-dir-toggle aria-label="並び順を切り替え">
+                <span id="sort-dir-icon" class="popover-sort-dir-icon" aria-hidden="true">↑</span>
+                <span id="sort-dir-label">早い順</span>
+              </button>
             </div>
           </div>
 

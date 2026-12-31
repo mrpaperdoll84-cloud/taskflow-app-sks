@@ -6693,3 +6693,83 @@ button:disabled {
     padding: 0 12px 0 8px;
   }
 }
+
+/* =========================================================
+   表示設定ポップオーバー：並び替えUI（項目選択＋順序切替）
+   ========================================================= */
+.popover-sort-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popover-sort-scope {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.popover-sort-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(92px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.popover-sort-keys {
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.popover-sort-keys .seg-btn {
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.popover-sort-keys .seg-btn.active {
+  background: var(--indigo-soft);
+  border-color: #c7d2fe;
+  color: var(--indigo-text);
+  box-shadow: none;
+}
+
+.popover-sort-dir-btn {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+}
+
+.popover-sort-dir-btn:hover {
+  background: var(--bg-subtle);
+  border-color: #cbd5e1;
+}
+
+.popover-sort-dir-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.popover-sort-dir-icon {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 800;
+}
