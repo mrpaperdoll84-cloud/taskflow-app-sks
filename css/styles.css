@@ -3024,6 +3024,7 @@ button:disabled {
 
 #task-detail-modal .modal-sheet {
   background: #ffffff;
+  border: 1px solid var(--border-light);
   overflow: visible;
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18);
 }
@@ -3043,7 +3044,7 @@ button:disabled {
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  border-bottom: 1.5px solid #eef2f6;
+  border-bottom: 1.5px solid var(--border-light);
   padding-bottom: 6px;
   margin-bottom: 12px;
 }
@@ -3385,10 +3386,10 @@ button:disabled {
   color: var(--indigo-text);
 }
 
-/* 4. メモ欄（枠線なし） */
+/* 4. メモ欄（枠線あり） */
 #task-detail-modal .detail-memo-compact {
   background: #f4f6fa;
-  border: 1px solid transparent;
+  border: 1px solid var(--border-light);
   border-radius: 14px;
   padding: 11px 14px;
   min-height: 62px;
@@ -6232,6 +6233,7 @@ button:disabled {
 /* 日付ゾーン（クイック日付＋日付入力＋省スペース繰り返し） */
 #task-detail-modal .detail-date-zone {
   background: #f4f6fa;
+  border: 1px solid var(--border-light);
   border-radius: 14px;
   padding: 10px;
 }
@@ -6247,6 +6249,7 @@ button:disabled {
   height: 40px;
   font-size: 13px;
   border-radius: 10px;
+  border: 1px solid var(--border-light);
 }
 
 #task-detail-modal .detail-schedule-top {
@@ -6268,6 +6271,7 @@ button:disabled {
   font-size: 16px; /* iOS Safariの勝手な自動拡大を防止しつつ見やすく */
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-light);
 }
 
 /* 日付が空のときは不要な「×」ボタンを隠してスッキリ表示 */
@@ -6291,7 +6295,7 @@ button:disabled {
   padding: 0 12px;
   border-radius: 10px;
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid var(--border-light);
   color: var(--text-muted);
   flex-shrink: 0;
   cursor: pointer;
