@@ -6514,6 +6514,7 @@ button:disabled {
   .fab-popover {
     width: 100%;
     padding: 16px 14px;
+    touch-action: pan-x;
   }
 
   .fab-popover .popover-divider {
@@ -6624,37 +6625,67 @@ button:disabled {
 }
 
 /* =========================================================
-   サイドバー最下部右の閉じるボタン（モバイル専用）
+   サイドバー最下部フッター（設定ボタン・モバイル閉じるボタン）
    ========================================================= */
 .sidebar-bottom-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 10px 14px calc(10px + var(--safe-bottom));
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sidebar-bottom-settings-btn {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.sidebar-bottom-settings-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sidebar-bottom-settings-btn:active:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sidebar-bottom-close-btn {
+  width: 44px;
+  height: 38px;
+  border-radius: 10px;
   display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.sidebar-bottom-close-btn:active:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 @media (max-width: 899px) {
-  .sidebar-bottom-footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-shrink: 0;
-    padding: 8px 14px calc(10px + var(--safe-bottom));
-    background: var(--bg-surface);
-    border-top: 1px solid var(--border-subtle);
-  }
-
   .sidebar-bottom-close-btn {
-    width: 44px;
-    height: 38px;
-    border-radius: 10px;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-secondary);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-light);
   }
 
-  .sidebar-bottom-close-btn:active:not(:disabled) {
-    background: var(--bg-hover);
-    color: var(--text-primary);
+  .sidebar-bottom-settings-btn {
+    padding: 0 12px 0 8px;
   }
 }

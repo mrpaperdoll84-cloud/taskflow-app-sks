@@ -2589,8 +2589,14 @@ function renderTaskCard(task, state, isSimple) {
       });
     }
 
+    let popoverSuppressClickUntil = 0;
+
     el.sortGroupPopover.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (Date.now() < popoverSuppressClickUntil) {
+        e.preventDefault();
+        return;
+      }
       const groupBtn = e.target.closest('[data-group]');
       if (groupBtn) {
         State.updateSettings({ groupBy: groupBtn.getAttribute('data-group') });
@@ -2627,6 +2633,75 @@ function renderTaskCard(task, state, isSimple) {
         return;
       }
     });
+
+    // 表示設定モーダル自体を上から下にスワイプして閉じる
+    (() => {
+      const popover = el.sortGroupPopover;
+      const SWIPE_TRIGGER = 36;
+      const AXIS_LOCK = 8;
+
+      let startX = 0;
+      let startY = 0;
+      let lastDy = 0;
+      let axis = null; // null | 'x' | 'y'
+      let tracking = false;
+
+      const resetTracking = () => {
+        tracking = false;
+        axis = null;
+      };
+
+      popover.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1 || popover.classList.contains('hidden')) {
+          resetTracking();
+          return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        lastDy = 0;
+        axis = null;
+        tracking = true;
+      }, { passive: true });
+
+      popover.addEventListener('touchmove', (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        lastDy = dy;
+
+        if (axis === null) {
+          if (Math.abs(dx) < AXIS_LOCK && Math.abs(dy) < AXIS_LOCK) return;
+          axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        }
+
+        if (axis === 'y' && dy > 0 && e.cancelable) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      popover.addEventListener('touchend', () => {
+        if (!tracking) return;
+        const finalAxis = axis;
+        const dy = lastDy;
+        resetTracking();
+
+        if (finalAxis === 'y' && dy >= SWIPE_TRIGGER) {
+          popoverSuppressClickUntil = Date.now() + 350;
+          if (!popover.classList.contains('is-closing')) {
+            popover.classList.add('is-closing');
+            setTimeout(() => {
+              popover.classList.remove('is-closing');
+              popover.classList.add('hidden');
+            }, 180);
+          }
+        }
+      }, { passive: true });
+
+      popover.addEventListener('touchcancel', () => {
+        resetTracking();
+      }, { passive: true });
+    })();
 
     el.toggleHideWeekends?.addEventListener('change', (e) => {
       State.updateSettings({ hideWeekends: !e.target.checked });
