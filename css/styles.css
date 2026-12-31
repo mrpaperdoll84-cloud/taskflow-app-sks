@@ -3634,7 +3634,7 @@ button:disabled {
 }
 
 .task-list-container.is-flat-list .task-card:not(:last-child) {
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-light);
 }
 
 .task-list-container.is-flat-list .task-card.is-waiting {
@@ -3646,11 +3646,11 @@ button:disabled {
 }
 
 .task-list-container.is-flat-list .task-card-accent {
-  top: 7px;
-  bottom: 7px;
-  left: 4px;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
   width: 4px;
-  border-radius: 99px;
+  border-radius: 0;
 }
 
 .task-list-container.is-flat-list .task-time-divider {
