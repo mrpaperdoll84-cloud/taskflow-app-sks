@@ -6435,11 +6435,43 @@ button:disabled {
 @media (max-width: 899px) {
   .fab-popover {
     width: 100%;
-    padding: 10px 12px;
+    padding: 16px 14px;
   }
 
   .fab-popover .popover-divider {
-    margin: 7px 0;
+    margin: 12px 0;
+  }
+
+  .fab-popover .popover-section {
+    gap: 10px;
+  }
+
+  .fab-popover .popover-inline-row {
+    min-height: 38px;
+  }
+
+  .fab-popover .popover-seg-compact .seg-btn {
+    height: 32px;
+  }
+
+  .fab-popover .chip-grid.popover-group-icons .choice-chip {
+    height: 38px;
+  }
+
+  .fab-popover .popover-cal-days .seg-btn {
+    height: 36px;
+  }
+
+  .fab-popover .popover-cal-week-btn {
+    height: 38px;
+  }
+
+  .fab-popover .popover-cal-hours .seg-btn {
+    height: 34px;
+  }
+
+  .fab-popover .popover-pill-pair-row {
+    min-height: 36px;
   }
 
   /* リスト側：ラベル幅を揃えて縦一列に整列（カレンダーの早朝/深夜行は除外） */
@@ -6537,4 +6569,5 @@ button:disabled {
 #toggle-sort-group-btn {
   visibility: hidden;
   pointer-events: none;
+}
 }
