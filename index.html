@@ -279,44 +279,28 @@
 
           <div class="popover-divider" data-list-only></div>
 
-          <!-- 3行目：表示形式 -->
-          <div class="popover-section" data-list-only>
-            <div class="popover-inline-row">
-              <span class="popover-row-label">表示形式</span>
-              <div class="segmented-group popover-seg-compact">
-                <button type="button" class="seg-btn" data-view-mode="detailed">詳細</button>
-                <button type="button" class="seg-btn" data-view-mode="simple">シンプル</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="popover-divider" data-list-only></div>
-
-          <!-- 4行目：完了タスク・土日表示（文字入りピル型トグル） -->
+          <!-- 3行目：表示切替チップ（シンプル表示・完了表示・土日表示） -->
           <div class="popover-section">
-            <div class="popover-pill-pair-row">
-              <label class="popover-pill-item" for="setting-show-completed">
-                <span class="popover-row-label">完了</span>
-                <span class="text-pill-switch">
-                  <input id="setting-show-completed" type="checkbox" class="sr-only" />
-                  <span class="text-pill-track">
-                    <span class="text-pill-on">表示</span>
-                    <span class="text-pill-off">非表示</span>
-                    <span class="text-pill-thumb"></span>
-                  </span>
-                </span>
+            <div class="popover-chip-toggle-row">
+              <button
+                type="button"
+                id="toggle-simple-mode-btn"
+                class="popover-chip-toggle"
+                data-list-only
+                data-toggle-simple-mode
+                aria-pressed="false"
+              >
+                <span>シンプル表示</span>
+              </button>
+
+              <label class="popover-chip-toggle" for="setting-show-completed">
+                <input id="setting-show-completed" type="checkbox" class="sr-only" />
+                <span>完了表示</span>
               </label>
 
-              <label class="popover-pill-item" for="toggle-hide-weekends">
-                <span class="popover-row-label">土日</span>
-                <span class="text-pill-switch">
-                  <input id="toggle-hide-weekends" type="checkbox" class="sr-only" />
-                  <span class="text-pill-track">
-                    <span class="text-pill-on">表示</span>
-                    <span class="text-pill-off">非表示</span>
-                    <span class="text-pill-thumb"></span>
-                  </span>
-                </span>
+              <label class="popover-chip-toggle" for="toggle-hide-weekends">
+                <input id="toggle-hide-weekends" type="checkbox" class="sr-only" />
+                <span>土日表示</span>
               </label>
             </div>
           </div>

@@ -1119,9 +1119,12 @@ function renderTaskCard(task, state, isSimple) {
       el.sortDirLabel.textContent = sortLabels[sortBy] || sortLabels.time_asc;
     }
 
-    el.sortGroupPopover.querySelectorAll('[data-view-mode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-view-mode') === (state.settings.viewMode || 'detailed'));
-    });
+    const simpleModeBtn = el.sortGroupPopover.querySelector('[data-toggle-simple-mode]');
+    if (simpleModeBtn) {
+      const isSimpleMode = (state.settings.viewMode || 'detailed') === 'simple';
+      simpleModeBtn.classList.toggle('is-active', isSimpleMode);
+      simpleModeBtn.setAttribute('aria-pressed', String(isSimpleMode));
+    }
 
     if (el.settingShowCompleted) {
       el.settingShowCompleted.checked = Boolean(state.settings.showCompletedInLists);
@@ -2651,9 +2654,10 @@ function renderTaskCard(task, state, isSimple) {
         State.updateSettings({ sortBy: nextSortMap[currentSort] || 'time_desc' });
         return;
       }
-      const viewModeBtn = e.target.closest('[data-view-mode]');
-      if (viewModeBtn) {
-        State.updateSettings({ viewMode: viewModeBtn.getAttribute('data-view-mode') });
+      const simpleToggleBtn = e.target.closest('[data-toggle-simple-mode]');
+      if (simpleToggleBtn) {
+        const currentMode = State.getState().settings.viewMode || 'detailed';
+        State.updateSettings({ viewMode: currentMode === 'simple' ? 'detailed' : 'simple' });
         return;
       }
       const calDaysBtn = e.target.closest('[data-cal-days]');
