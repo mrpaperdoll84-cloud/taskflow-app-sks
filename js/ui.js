@@ -2356,26 +2356,6 @@ function renderTaskCard(task, state, isSimple) {
       renderAll();
     };
 
-    // センターボタンを右から左へスワイプしたときの動作（変更したい場合はここを書き換え）
-    const handleCenterSwipeLeft = () => {
-      const todayStr = getTodayStr();
-      if (isCalendarView) {
-        calendarWeekStart = todayStr;
-        calendarSelectedDate = todayStr;
-        renderAll();
-        showToast('今日を表示しました', { duration: 1200 });
-      } else {
-        const state = State.getState();
-        const isAlreadyToday = state.activeNav.type === 'smart' && state.activeNav.id === 'today';
-        if (isAlreadyToday) {
-          el.mainScroll?.scrollTo({ top: 0, behavior: 'smooth' });
-        } else {
-          State.setActiveNav('smart', 'today');
-          el.mainScroll?.scrollTo({ top: 0, behavior: 'auto' });
-        }
-      }
-    };
-
     el.toggleCalendarViewBtn?.addEventListener('click', toggleCalendarView);
 
     el.calPrevBtn?.addEventListener('click', () => {
@@ -2570,9 +2550,6 @@ function renderTaskCard(task, state, isSimple) {
           if (dx >= SWIPE_TRIGGER) {
             if (isOpen) el.sortGroupPopover.classList.add('hidden');
             openSidebar();
-          } else if (dx <= -SWIPE_TRIGGER) {
-            if (isOpen) el.sortGroupPopover.classList.add('hidden');
-            handleCenterSwipeLeft();
           }
         } else if (!isOpen && dy <= -SWIPE_TRIGGER) {
           el.sortGroupPopover.classList.remove('is-closing', 'hidden');
