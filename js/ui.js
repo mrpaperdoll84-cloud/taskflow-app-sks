@@ -52,6 +52,7 @@
     el.sidebarOpenBtn = document.getElementById('sidebar-open-btn');
     el.bottomSidebarOpenBtn = document.getElementById('bottom-sidebar-open-btn');
     el.sidebarCloseBtn = document.getElementById('sidebar-close-btn');
+    el.sidebarBottomCloseBtn = document.getElementById('sidebar-bottom-close-btn');
     el.searchInput = document.getElementById('search-input');
     el.searchClearBtn = document.getElementById('search-clear-btn');
     el.smartViewsList = document.getElementById('smart-views-list');
@@ -2272,6 +2273,7 @@ function renderTaskCard(task, state, isSimple) {
     el.sidebarOpenBtn.addEventListener('click', openSidebar);
     el.bottomSidebarOpenBtn?.addEventListener('click', openSidebar);
     el.sidebarCloseBtn.addEventListener('click', closeSidebar);
+    el.sidebarBottomCloseBtn?.addEventListener('click', closeSidebar);
     el.sidebarBackdrop.addEventListener('click', closeSidebar);
 
     // Search

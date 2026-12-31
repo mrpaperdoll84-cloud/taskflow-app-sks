@@ -1497,7 +1497,7 @@ button:disabled {
 }
 
 .fab-popover.is-closing {
-  animation: slideDownPopover 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: slideDownPopover 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
 }
 
@@ -2538,11 +2538,7 @@ button:disabled {
   }
 
   .fab-center-sep {
-    width: 1px;
-    height: 18px;
-    margin-top: 3px;
-    background: rgba(255, 255, 255, 0.16);
-    pointer-events: none;
+    display: none;
   }
 
   .fab-center-hint {
@@ -6637,5 +6633,41 @@ button:disabled {
     justify-content: center;
     gap: 8px;
     padding: 2px 4px;
+  }
+}
+
+/* =========================================================
+   サイドバー最下部右の閉じるボタン（モバイル専用）
+   ========================================================= */
+.sidebar-bottom-footer {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .sidebar-bottom-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    padding: 8px 14px calc(10px + var(--safe-bottom));
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .sidebar-bottom-close-btn {
+    width: 44px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+  }
+
+  .sidebar-bottom-close-btn:active:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
   }
 }
