@@ -2465,6 +2465,46 @@ function renderTaskCard(task, state, isSimple) {
       el.sortGroupPopover.classList.toggle('hidden');
     });
 
+    // 最下部ボタンバー（濃い青）を下から上にスライドしたら表示設定モーダルを開く
+    const fabRowEl = document.querySelector('.fab-row');
+    if (fabRowEl) {
+      let fabSwipeStartX = 0;
+      let fabSwipeStartY = 0;
+      let fabSwipeActive = false;
+
+      fabRowEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) {
+          fabSwipeActive = false;
+          return;
+        }
+        fabSwipeStartX = e.touches[0].clientX;
+        fabSwipeStartY = e.touches[0].clientY;
+        fabSwipeActive = true;
+      }, { passive: true });
+
+      fabRowEl.addEventListener('touchend', (e) => {
+        if (!fabSwipeActive || e.changedTouches.length !== 1) {
+          fabSwipeActive = false;
+          return;
+        }
+        fabSwipeActive = false;
+
+        const dx = e.changedTouches[0].clientX - fabSwipeStartX;
+        const dy = e.changedTouches[0].clientY - fabSwipeStartY;
+
+        // 上方向（dy < -35）かつ横移動より縦移動が大きいときだけ開く
+        if (dy < -35 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          if (el.sortGroupPopover.classList.contains('hidden')) {
+            el.sortGroupPopover.classList.remove('hidden');
+          }
+        }
+      }, { passive: true });
+
+      fabRowEl.addEventListener('touchcancel', () => {
+        fabSwipeActive = false;
+      }, { passive: true });
+    }
+
     el.sortGroupPopover.addEventListener('click', (e) => {
       e.stopPropagation();
       const groupBtn = e.target.closest('[data-group]');

@@ -1475,7 +1475,6 @@ button:disabled {
   background: var(--indigo-hover);
 }
 
-/* Sort / Group Popover */
 .fab-popover {
   width: 276px;
   background: var(--bg-surface);
@@ -1483,7 +1482,18 @@ button:disabled {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   padding: 14px;
-  animation: popIn 0.16s ease;
+  animation: slideUpPopover 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slideUpPopover {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes popIn {
@@ -6501,3 +6511,30 @@ button:disabled {
     gap: 8px;
     padding: 2px 4px;
   }
+
+  /* =========================================================
+   最下部バーの上スワイプで表示設定モーダルを開く＆左端を空白化
+   ========================================================= */
+.fab-row {
+  position: relative;
+  touch-action: pan-x;
+}
+
+/* バー上部中央のグラブハンドル（引き上げられる目印） */
+.fab-row::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: rgba(148, 163, 184, 0.55);
+  pointer-events: none;
+}
+
+#toggle-sort-group-btn {
+  visibility: hidden;
+  pointer-events: none;
+}
