@@ -799,7 +799,6 @@
     el.taskListContainer.classList.toggle('is-flat-list', state.settings.listStyle === 'flat');
     const allFiltered = State.getFilteredAndSortedTasks();
     const limit = State.getVisibleLimit();
-    const visibleTasks = allFiltered.slice(0, limit);
     const isNext7View = state.activeNav.type === 'smart' && state.activeNav.id === 'next7';
     const isAllView = state.activeNav.type === 'smart' && state.activeNav.id === 'all';
     const isSearching = Boolean(state.searchQuery && state.searchQuery.trim());
@@ -817,7 +816,20 @@
       return;
     }
 
-    let groups = State.groupTasks(visibleTasks);
+    const allGroups = State.groupTasks(allFiltered);
+    let shownCount = 0;
+    let groups = [];
+    for (const group of allGroups) {
+      if (shownCount >= limit) break;
+      const remainingLimit = limit - shownCount;
+      if (group.tasks.length <= remainingLimit) {
+        groups.push(group);
+        shownCount += group.tasks.length;
+      } else {
+        groups.push({ ...group, tasks: group.tasks.slice(0, remainingLimit) });
+        shownCount += remainingLimit;
+      }
+    }
 
     // 「次の7日」表示中（検索時以外）は、タスクが0件の日も含めて今日〜6日後の7日分すべてを表示する
     if (isNext7View && !isSearching && state.settings.groupBy === 'date') {
@@ -950,7 +962,7 @@
     }
 
     // Pagination controls
-    const remaining = allFiltered.length - visibleTasks.length;
+    const remaining = allFiltered.length - shownCount;
     if (remaining > 0) {
       const nextStep = Math.min(50, remaining);
       el.paginationContainer.classList.remove('hidden');

@@ -6130,7 +6130,7 @@ button:disabled {
 
 @media (hover: hover) and (pointer: fine) {
   .mcal-agenda-item:hover {
-    border-color: var(--border-strong);
+    border-color: #cbd5e1;
   }
 }
 
@@ -6150,8 +6150,8 @@ button:disabled {
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  border: 1.8px solid var(--border-strong);
-  background: transparent;
+  border: 1.8px solid #cbd5e1;
+  background: #ffffff;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
