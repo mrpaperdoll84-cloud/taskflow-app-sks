@@ -52,6 +52,10 @@
     el.sidebarOpenBtn = document.getElementById('sidebar-open-btn');
     el.bottomSidebarOpenBtn = document.getElementById('bottom-sidebar-open-btn');
     el.sidebarCloseBtn = document.getElementById('sidebar-close-btn');
+    el.mobileTabMenuBtn = document.getElementById('mobile-tab-menu-btn');
+    el.mobileTabListBtn = document.getElementById('mobile-tab-list-btn');
+    el.mobileTabCalendarBtn = document.getElementById('mobile-tab-calendar-btn');
+    el.mobileTabAddBtn = document.getElementById('mobile-tab-add-btn');
     el.searchInput = document.getElementById('search-input');
     el.searchClearBtn = document.getElementById('search-clear-btn');
     el.smartViewsList = document.getElementById('smart-views-list');
@@ -282,14 +286,35 @@
      Sidebar Open/Close & Swipe Gestures
      ========================================================= */
 
+  function updateMobileTabBar() {
+    const isMenuOpen = Boolean(el.sidebar?.classList.contains('open'));
+    const isListActive = !isMenuOpen && !isCalendarView;
+    const isCalendarActive = !isMenuOpen && isCalendarView;
+
+    if (el.mobileTabMenuBtn) {
+      el.mobileTabMenuBtn.classList.toggle('is-active', isMenuOpen);
+      el.mobileTabMenuBtn.setAttribute('aria-pressed', String(isMenuOpen));
+    }
+    if (el.mobileTabListBtn) {
+      el.mobileTabListBtn.classList.toggle('is-active', isListActive);
+      el.mobileTabListBtn.setAttribute('aria-pressed', String(isListActive));
+    }
+    if (el.mobileTabCalendarBtn) {
+      el.mobileTabCalendarBtn.classList.toggle('is-active', isCalendarActive);
+      el.mobileTabCalendarBtn.setAttribute('aria-pressed', String(isCalendarActive));
+    }
+  }
+
   function openSidebar() {
     el.sidebar.classList.add('open');
     el.sidebarBackdrop.classList.add('open');
+    updateMobileTabBar();
   }
 
   function closeSidebar() {
     el.sidebar.classList.remove('open');
     el.sidebarBackdrop.classList.remove('open');
+    updateMobileTabBar();
   }
 
   /* =========================================================
@@ -411,6 +436,7 @@
       renderTasks(state);
     }
     renderFabControls(state);
+    updateMobileTabBar();
     updateScrollToTopVisibility();
     if (!el.settingsModal.classList.contains('hidden')) {
       renderSettingsModalContent(state);
@@ -2258,6 +2284,41 @@ function renderTaskCard(task, state, isSimple) {
     el.sidebarCloseBtn.addEventListener('click', closeSidebar);
     el.sidebarBackdrop.addEventListener('click', closeSidebar);
 
+    // Mobile Bottom Tab Bar controls
+    el.mobileTabMenuBtn?.addEventListener('click', () => {
+      if (el.sidebar?.classList.contains('open')) {
+        closeSidebar();
+      } else {
+        openSidebar();
+      }
+    });
+
+    el.mobileTabListBtn?.addEventListener('click', () => {
+      closeSidebar();
+      if (isCalendarView) {
+        el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+        Calendar.saveScrollPosition(el.calendarViewSection);
+        Calendar.stopNowUpdater();
+        isCalendarView = false;
+        renderAll();
+      }
+    });
+
+    el.mobileTabCalendarBtn?.addEventListener('click', () => {
+      closeSidebar();
+      if (!isCalendarView) {
+        el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+        ensureCalendarWeekStart(State.getState());
+        isCalendarView = true;
+        renderAll();
+      }
+    });
+
+    el.mobileTabAddBtn?.addEventListener('click', () => {
+      closeSidebar();
+      handleTaskAddButtonClick('detail');
+    });
+
     // Search
     el.searchInput.addEventListener('input', (e) => {
       State.setSearchQuery(e.target.value);
@@ -2454,7 +2515,7 @@ function renderTaskCard(task, state, isSimple) {
       if (!el.taskDetailModal.classList.contains('hidden')) {
         return;
       }
-      if (e.target instanceof Element && e.target.closest('#fab-add-btn, #header-detail-add-btn')) {
+      if (e.target instanceof Element && e.target.closest('#fab-add-btn, #header-detail-add-btn, #mobile-tab-add-btn')) {
         return;
       }
       clearNewTaskDraft();

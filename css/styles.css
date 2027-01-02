@@ -54,6 +54,7 @@
 
   --sidebar-width: 286px;
   --header-height: 60px;
+  --mobile-tab-bar-height: 62px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
 }
@@ -6501,3 +6502,219 @@ button:disabled {
     gap: 8px;
     padding: 2px 4px;
   }
+}
+
+/* =========================================================
+   モバイル下部タブバー（非フローティング・完全セーフゾーン）
+   ========================================================= */
+.mobile-tab-bar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  /* サイドバー・背景・リスト・カレンダーをタブバーより上で止める */
+  .sidebar {
+    height: auto;
+    bottom: calc(var(--mobile-tab-bar-height) + var(--safe-bottom));
+  }
+
+  .sidebar-backdrop {
+    bottom: calc(var(--mobile-tab-bar-height) + var(--safe-bottom));
+  }
+
+  .main-area {
+    height: calc(100% - var(--mobile-tab-bar-height) - var(--safe-bottom));
+  }
+
+  .main-scroll {
+    padding: 12px 12px 24px;
+  }
+
+  .vcal-inner {
+    padding-bottom: 24px;
+  }
+
+  .mcal-agenda-list {
+    padding-bottom: 24px;
+  }
+
+  /* 既存の丸いフローティングバーをモバイルのみ非表示（最上部へ戻るボタンは維持） */
+  .fab-dock {
+    left: auto;
+    right: 14px;
+    bottom: calc(var(--mobile-tab-bar-height) + var(--safe-bottom) + 12px);
+    z-index: 32;
+  }
+
+  .fab-dock:has(.fab-popover:not(.hidden)) {
+    z-index: 45;
+  }
+
+  .fab-row {
+    width: auto;
+    padding: 0;
+    gap: 0;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .fab-pill-group,
+  .fab-primary {
+    display: none;
+  }
+
+  .fab-primary-stack {
+    flex: none;
+    display: block;
+  }
+
+  .fab-scroll-top {
+    position: static;
+    transform: none;
+    width: 42px;
+    height: 42px;
+    animation: popIn 0.16s ease;
+  }
+
+  .fab-scroll-top:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  /* 下部タブバー本体（常に表示・薄いグレー・モーダルよりは背面） */
+  .mobile-tab-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    height: calc(var(--mobile-tab-bar-height) + var(--safe-bottom));
+    padding: 0 4px var(--safe-bottom);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    background: #f1f3f6;
+    border-top: 1px solid #dfe3ea;
+    box-shadow: 0 -1px 4px rgba(15, 23, 42, 0.04);
+    overflow: visible;
+  }
+
+  .mobile-tab-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px 5px;
+    color: #6b7280;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.15s ease;
+  }
+
+  /* 押下時に凸型アーチまで縮まないよう、アイコン側だけ反応させる */
+  .mobile-tab-item:active:not(:disabled) {
+    transform: none;
+  }
+
+  .mobile-tab-item:active:not(:disabled) .mobile-tab-icon-wrap,
+  .mobile-tab-item:active:not(:disabled) .mobile-tab-add-circle {
+    transform: scale(0.92);
+  }
+
+  .mobile-tab-icon-wrap {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    transition: transform 0.12s ease;
+  }
+
+  .mobile-tab-icon {
+    display: block;
+  }
+
+  .mobile-tab-item .tab-icon-active {
+    display: none;
+  }
+
+  .mobile-tab-item.is-active .tab-icon-outline {
+    display: none;
+  }
+
+  .mobile-tab-item.is-active .tab-icon-active {
+    display: block;
+  }
+
+  .mobile-tab-item.is-active {
+    color: var(--indigo);
+  }
+
+  .mobile-tab-label {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .mobile-tab-item.is-active .mobile-tab-label {
+    font-weight: 700;
+  }
+
+  /* 選択中の List / Calendar 上端に付く凸型バーとつまみ（画像仕様） */
+  .mobile-tab-item.has-convex-handle.is-active::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 12px;
+    background: #f1f3f6;
+    border: 1px solid #dfe3ea;
+    border-bottom: none;
+    border-radius: 14px 14px 0 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .mobile-tab-item.has-convex-handle.is-active::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 26px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: #b8bec8;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* タスク追加（＋）ボタン */
+  .mobile-tab-item.is-add-action {
+    color: #525866;
+  }
+
+  .mobile-tab-add-circle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #525866;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    transition: transform 0.12s ease, background-color 0.15s ease;
+  }
+
+  .mobile-tab-item.is-add-action:active .mobile-tab-add-circle {
+    background: #3f4652;
+  }
+}
