@@ -72,8 +72,6 @@
     el.mainViewIcon = document.getElementById('main-view-icon');
     el.mainViewTitle = document.getElementById('main-view-title');
     el.mainViewCount = document.getElementById('main-view-count');
-    el.calHeaderNav = document.getElementById('cal-header-nav');
-    el.calTodayBtn = document.getElementById('cal-today-btn');
     el.activeFilterPills = document.getElementById('active-filter-pills');
     el.toggleCardsCollapseBtn = document.getElementById('toggle-cards-collapse-btn');
     el.cardsIconVisible = document.getElementById('cards-icon-visible');
@@ -559,11 +557,16 @@
     el.mainHeader?.classList.toggle('is-calendar-mode', isCalendarView);
     el.mainViewTitle.classList.toggle('is-cal-range', isCalendarView);
     el.mainViewCount?.classList.toggle('hidden', isCalendarView);
-    el.calHeaderNav?.classList.toggle('hidden', !isCalendarView);
     if (isCalendarView) {
       const startStr = ensureCalendarWeekStart(state);
       el.mainViewTitle.textContent = Calendar.getDateRangeTitle(startStr, state);
+      el.mainViewTitle.setAttribute('role', 'button');
+      el.mainViewTitle.setAttribute('tabindex', '0');
+      el.mainViewTitle.setAttribute('title', 'タップして今日に戻る');
     } else {
+      el.mainViewTitle.removeAttribute('role');
+      el.mainViewTitle.removeAttribute('tabindex');
+      el.mainViewTitle.removeAttribute('title');
       const filtered = State.getFilteredAndSortedTasks();
       el.mainViewTitle.textContent = State.getActiveViewTitle();
       el.mainViewCount.textContent = `${filtered.length}件`;
@@ -2609,10 +2612,21 @@ function renderTaskCard(task, state, isSimple) {
       renderAll();
     });
 
-    el.calTodayBtn?.addEventListener('click', () => {
+    el.mainViewTitle?.addEventListener('click', () => {
+      if (!isCalendarView) return;
       calendarWeekStart = getTodayStr();
       calendarSelectedDate = getTodayStr();
       renderAll();
+    });
+
+    el.mainViewTitle?.addEventListener('keydown', (e) => {
+      if (!isCalendarView) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        calendarWeekStart = getTodayStr();
+        calendarSelectedDate = getTodayStr();
+        renderAll();
+      }
     });
 
     if (el.calendarViewSection) {

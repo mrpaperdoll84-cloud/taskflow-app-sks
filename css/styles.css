@@ -4769,6 +4769,14 @@ button:disabled {
 .view-title.is-cal-range {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.12s ease;
+}
+
+.view-title.is-cal-range:active {
+  opacity: 0.6;
 }
 
 @media (max-width: 899px) {
