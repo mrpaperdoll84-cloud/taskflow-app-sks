@@ -51,7 +51,6 @@
   function cacheElements() {
     el.sidebar = document.getElementById('sidebar');
     el.sidebarBackdrop = document.getElementById('sidebar-backdrop');
-    el.sidebarOpenBtn = document.getElementById('sidebar-open-btn');
     el.bottomSidebarOpenBtn = document.getElementById('bottom-sidebar-open-btn');
     el.sidebarCloseBtn = document.getElementById('sidebar-close-btn');
     el.mobileTabMenuBtn = document.getElementById('mobile-tab-menu-btn');
@@ -70,6 +69,7 @@
     el.mainArea = document.querySelector('.main-area');
     el.mainHeader = document.querySelector('.main-header');
     el.mainScroll = document.getElementById('main-scroll');
+    el.mainViewIcon = document.getElementById('main-view-icon');
     el.mainViewTitle = document.getElementById('main-view-title');
     el.mainViewCount = document.getElementById('main-view-count');
     el.calHeaderNav = document.getElementById('cal-header-nav');
@@ -582,6 +582,30 @@
       const filtered = State.getFilteredAndSortedTasks();
       el.mainViewTitle.textContent = State.getActiveViewTitle();
       el.mainViewCount.textContent = `${filtered.length}件`;
+    }
+
+    if (el.mainViewIcon) {
+      let iconHtml = '';
+      if (isCalendarView) {
+        iconHtml = getSmartViewIcon('calendar');
+      } else if (state.activeNav.type === 'smart') {
+        const activeSmart = SMART_VIEWS.find((v) => v.id === state.activeNav.id);
+        iconHtml = activeSmart ? getSmartViewIcon(activeSmart.icon) : '';
+      } else if (state.activeNav.type === 'folder') {
+        const folderNode = State.getNodeById(state.activeNav.id);
+        if (folderNode) {
+          const color = State.getColorById(folderNode.colorId);
+          iconHtml = `<span class="folder-icon-badge" style="background:${color.bg};color:${color.text};"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"></path></svg></span>`;
+        }
+      } else if (state.activeNav.type === 'list') {
+        const listNode = State.getNodeById(state.activeNav.id);
+        if (listNode) {
+          const color = State.getColorById(listNode.colorId);
+          iconHtml = `<span class="color-swatch-dot" style="background:${color.bg};border-color:${color.border};"></span>`;
+        }
+      }
+      el.mainViewIcon.innerHTML = iconHtml;
+      el.mainViewIcon.classList.toggle('hidden', !iconHtml);
     }
 
     const pills = [];
@@ -2283,7 +2307,6 @@ function renderTaskCard(task, state, isSimple) {
 
   function bindEvents() {
     // Sidebar controls
-    el.sidebarOpenBtn.addEventListener('click', openSidebar);
     el.bottomSidebarOpenBtn?.addEventListener('click', openSidebar);
     el.sidebarCloseBtn.addEventListener('click', closeSidebar);
     el.sidebarBackdrop.addEventListener('click', closeSidebar);

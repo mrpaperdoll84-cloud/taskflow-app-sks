@@ -547,8 +547,36 @@ button:disabled {
 .view-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+}
+
+.view-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--indigo);
+}
+
+.view-title-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.view-title-icon .folder-icon-badge {
+  width: 22px;
+  height: 22px;
+}
+
+.view-title-icon .folder-icon-badge svg {
+  width: 13px;
+  height: 13px;
+}
+
+.view-title-icon .color-swatch-dot {
+  width: 12px;
+  height: 12px;
 }
 
 .view-title {
@@ -4928,7 +4956,7 @@ button:disabled {
 }
 
 .main-header.is-calendar-mode .view-heading {
-  gap: 0;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -5868,11 +5896,11 @@ button:disabled {
   }
 }
 
-.mcal-day-cell.is-sat:not(.is-other-month) .mcal-day-num {
+.mcal-day-cell.is-sat:not(.is-other-month):not(.is-today) .mcal-day-num {
   color: #2563eb;
 }
 
-.mcal-day-cell.is-sun:not(.is-other-month) .mcal-day-num {
+.mcal-day-cell.is-sun:not(.is-other-month):not(.is-today) .mcal-day-num {
   color: #dc2626;
 }
 
