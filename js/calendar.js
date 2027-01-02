@@ -2456,12 +2456,6 @@
               ${headingInfo.tag ? `<span class="mcal-agenda-tag">${escapeHtml(headingInfo.tag)}</span>` : ''}
               <span class="mcal-agenda-count">${selectedTasks.length}件</span>
             </div>
-            <div class="mcal-agenda-actions">
-              <button type="button" class="mcal-open-day-btn" data-mcal-open-day="${escapeHtml(activeSelectedDate)}" title="この日を時間軸で開く">
-                <span>時間軸で見る</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-              </button>
-            </div>
           </div>
           <div class="mcal-agenda-list">${agendaListHtml}</div>
         </div>
@@ -2476,13 +2470,6 @@
           callbacks.onSelectDate(ds);
         }
       });
-    });
-
-    containerEl.querySelector('[data-mcal-open-day]')?.addEventListener('click', (e) => {
-      const ds = e.currentTarget.getAttribute('data-mcal-open-day');
-      if (ds && typeof callbacks.onOpenDayView === 'function') {
-        callbacks.onOpenDayView(ds);
-      }
     });
 
     containerEl.querySelectorAll('[data-mcal-check-task-id]').forEach((btn) => {
