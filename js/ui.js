@@ -73,9 +73,7 @@
     el.mainViewTitle = document.getElementById('main-view-title');
     el.mainViewCount = document.getElementById('main-view-count');
     el.calHeaderNav = document.getElementById('cal-header-nav');
-    el.calPrevBtn = document.getElementById('cal-prev-btn');
     el.calTodayBtn = document.getElementById('cal-today-btn');
-    el.calNextBtn = document.getElementById('cal-next-btn');
     el.activeFilterPills = document.getElementById('active-filter-pills');
     el.toggleCardsCollapseBtn = document.getElementById('toggle-cards-collapse-btn');
     el.cardsIconVisible = document.getElementById('cards-icon-visible');
@@ -557,18 +555,6 @@
     return calendarWeekStart;
   }
 
-  function updateCalendarNavLabels(state) {
-    const navUnit = Calendar.getNavUnitLabel(state);
-    if (el.calPrevBtn) {
-      el.calPrevBtn.title = `前の${navUnit}`;
-      el.calPrevBtn.setAttribute('aria-label', `前の${navUnit}`);
-    }
-    if (el.calNextBtn) {
-      el.calNextBtn.title = `次の${navUnit}`;
-      el.calNextBtn.setAttribute('aria-label', `次の${navUnit}`);
-    }
-  }
-
   function renderMainHeader(state) {
     el.mainHeader?.classList.toggle('is-calendar-mode', isCalendarView);
     el.mainViewTitle.classList.toggle('is-cal-range', isCalendarView);
@@ -577,7 +563,6 @@
     if (isCalendarView) {
       const startStr = ensureCalendarWeekStart(state);
       el.mainViewTitle.textContent = Calendar.getDateRangeTitle(startStr, state);
-      updateCalendarNavLabels(state);
     } else {
       const filtered = State.getFilteredAndSortedTasks();
       el.mainViewTitle.textContent = State.getActiveViewTitle();
@@ -672,6 +657,8 @@
     });
   }
 
+  let calSlideAnimTimer = null;
+
   function shiftCalendarPeriod(direction, usePageStep = false) {
     const state = State.getState();
     calendarWeekStart = Calendar.shiftStartDate(ensureCalendarWeekStart(state), state, direction, usePageStep);
@@ -684,6 +671,14 @@
       el.calendarViewSection.classList.remove('cal-slide-next', 'cal-slide-prev');
       void el.calendarViewSection.offsetWidth;
       el.calendarViewSection.classList.add(direction > 0 ? 'cal-slide-next' : 'cal-slide-prev');
+
+      if (calSlideAnimTimer !== null) {
+        clearTimeout(calSlideAnimTimer);
+      }
+      calSlideAnimTimer = window.setTimeout(() => {
+        el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+        calSlideAnimTimer = null;
+      }, 300);
     }
   }
 
@@ -2614,18 +2609,10 @@ function renderTaskCard(task, state, isSimple) {
       renderAll();
     });
 
-    el.calPrevBtn?.addEventListener('click', () => {
-      shiftCalendarPeriod(-1);
-    });
-
     el.calTodayBtn?.addEventListener('click', () => {
       calendarWeekStart = getTodayStr();
       calendarSelectedDate = getTodayStr();
       renderAll();
-    });
-
-    el.calNextBtn?.addEventListener('click', () => {
-      shiftCalendarPeriod(1);
     });
 
     if (el.calendarViewSection) {

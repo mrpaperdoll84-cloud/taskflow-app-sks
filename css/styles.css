@@ -4281,12 +4281,6 @@ button:disabled {
   gap: 4px;
 }
 
-.vcal-nav-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-}
-
 .vcal-today-btn {
   height: 28px;
   padding: 0 10px;
@@ -4994,11 +4988,6 @@ button:disabled {
     gap: 2px;
   }
 
-  .main-header.is-calendar-mode .vcal-nav-btn {
-    width: 28px;
-    height: 28px;
-  }
-
   .main-header.is-calendar-mode .vcal-today-btn {
     height: 28px;
     padding: 0 8px;
@@ -5035,32 +5024,36 @@ button:disabled {
 }
 
 /* カレンダー日付切替のスライドアニメーション */
-#calendar-view-section.cal-slide-next {
-  animation: calSlideFromRight 0.22s ease-out;
+#calendar-view-section.cal-slide-next .vcal-days-header-grid,
+#calendar-view-section.cal-slide-next .vcal-allday-grid,
+#calendar-view-section.cal-slide-next .vcal-days-grid,
+#calendar-view-section.cal-slide-next .mcal-grid-card,
+#calendar-view-section.cal-slide-next .mcal-agenda {
+  animation: calSlideFromRight 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#calendar-view-section.cal-slide-prev {
-  animation: calSlideFromLeft 0.22s ease-out;
+#calendar-view-section.cal-slide-prev .vcal-days-header-grid,
+#calendar-view-section.cal-slide-prev .vcal-allday-grid,
+#calendar-view-section.cal-slide-prev .vcal-days-grid,
+#calendar-view-section.cal-slide-prev .mcal-grid-card,
+#calendar-view-section.cal-slide-prev .mcal-agenda {
+  animation: calSlideFromLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes calSlideFromRight {
   from {
-    opacity: 0.35;
-    transform: translateX(28px);
+    transform: translateX(100%);
   }
   to {
-    opacity: 1;
     transform: translateX(0);
   }
 }
 
 @keyframes calSlideFromLeft {
   from {
-    opacity: 0.35;
-    transform: translateX(-28px);
+    transform: translateX(-100%);
   }
   to {
-    opacity: 1;
     transform: translateX(0);
   }
 }

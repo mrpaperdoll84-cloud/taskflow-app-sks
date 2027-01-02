@@ -113,20 +113,6 @@
     return addDays(baseStr, diff);
   }
 
-  function formatMonthTitle(dates) {
-    if (!dates || dates.length === 0) return '';
-    const first = parseDateStr(dates[0]);
-    const last = parseDateStr(dates[dates.length - 1]);
-    if (!first || !last) return '';
-    const fy = first.getFullYear();
-    const fm = first.getMonth() + 1;
-    const ly = last.getFullYear();
-    const lm = last.getMonth() + 1;
-    if (fy === ly && fm === lm) return `${fy}年${fm}月`;
-    if (fy === ly) return `${fy}年${fm}月〜${lm}月`;
-    return `${fy}年${fm}月〜${ly}年${lm}月`;
-  }
-
   function normalizeCalendarDays(value) {
     if (value === 'week' || value === 'month') return value;
     const num = Number(value);
@@ -267,16 +253,6 @@
     }
     const step = usePageStep ? dayCount : 1;
     return shiftCalendarDate(baseStart, direction > 0 ? step : -step, hideWeekends);
-  }
-
-  function getNavUnitLabel(state) {
-    const dayCount = normalizeCalendarDays(state?.settings?.calendarDays);
-    if (dayCount === 'month') return '月';
-    return dayCount === 'week' ? '週' : '日';
-  }
-
-  function getFilterLabel() {
-    return null;
   }
 
   function filterTasksForWeek(state, dateSet) {
@@ -2507,7 +2483,6 @@
     getMonthStartStr,
     getDateRangeTitle,
     shiftStartDate,
-    getNavUnitLabel,
     saveScrollPosition,
     remapScrollForCompactChange,
     renderVerticalCalendar,
