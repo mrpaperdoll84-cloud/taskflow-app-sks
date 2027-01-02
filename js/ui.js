@@ -2322,7 +2322,7 @@ function renderTaskCard(task, state, isSimple) {
         el.mobileTabQuickMenu?.classList.remove('is-closing');
         el.mobileTabQuickBackdrop?.classList.add('hidden');
         el.mobileTabQuickMenu?.classList.add('hidden');
-      }, 150);
+      }, 170);
     }
 
     function openMobileQuickMenu(type, anchorBtn) {

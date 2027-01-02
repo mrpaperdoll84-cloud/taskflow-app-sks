@@ -6728,12 +6728,12 @@ button:disabled {
   inset: 0;
   z-index: 60;
   background: rgba(15, 23, 42, 0.16);
-  animation: mobileQuickBackdropIn 0.14s ease-out;
+  animation: mobileQuickBackdropIn 0.16s ease-in-out;
 }
 
 .mobile-tab-quick-backdrop.is-closing {
   pointer-events: none;
-  animation: mobileQuickBackdropOut 0.14s ease-in forwards;
+  animation: mobileQuickBackdropOut 0.16s ease-in-out forwards;
 }
 
 .mobile-tab-quick-menu {
@@ -6750,12 +6750,12 @@ button:disabled {
   border-radius: 14px;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
   transform-origin: bottom center;
-  animation: mobileQuickMenuIn 0.14s ease-out;
+  animation: mobileQuickMenuIn 0.16s ease-in-out;
 }
 
 .mobile-tab-quick-menu.is-closing {
   pointer-events: none;
-  animation: mobileQuickMenuOut 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: mobileQuickMenuOut 0.16s ease-in-out forwards;
 }
 
 @keyframes mobileQuickBackdropIn {
@@ -6771,7 +6771,7 @@ button:disabled {
 @keyframes mobileQuickMenuIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    transform: translateY(12px) scale(0.93);
   }
   to {
     opacity: 1;
@@ -6786,7 +6786,7 @@ button:disabled {
   }
   to {
     opacity: 0;
-    transform: translateY(16px) scale(0.9);
+    transform: translateY(12px) scale(0.93);
   }
 }
 
