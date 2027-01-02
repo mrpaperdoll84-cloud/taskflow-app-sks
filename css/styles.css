@@ -6718,3 +6718,92 @@ button:disabled {
     background: #3f4652;
   }
 }
+
+/* =========================================================
+   Mobile Tab Bar Swipe-Up Quick Menu
+   ========================================================= */
+
+.mobile-tab-quick-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.16);
+}
+
+.mobile-tab-quick-menu {
+  position: fixed;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 10px);
+  z-index: 61;
+  min-width: 164px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  transform-origin: bottom center;
+  animation: mobileQuickMenuIn 0.14s ease-out;
+}
+
+@keyframes mobileQuickMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mobile-tab-quick-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-tab-quick-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-tab-quick-item:active {
+  background: #f1f5f9;
+}
+
+.mobile-tab-quick-item.is-active {
+  background: #eef2ff;
+  color: #4f46e5;
+  font-weight: 700;
+}
+
+.mobile-tab-quick-count {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.mobile-tab-quick-item.is-active .mobile-tab-quick-count {
+  color: #6366f1;
+}
+
+@media (min-width: 900px) {
+  .mobile-tab-quick-backdrop,
+  .mobile-tab-quick-menu {
+    display: none !important;
+  }
+}

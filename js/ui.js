@@ -42,6 +42,8 @@
   let isRestoredNewDraft = false;
   let reschedulingTaskId = null;
   let suppressTaskCardClickUntil = 0;
+  let activeMobileQuickMenu = null;
+  let suppressMobileTabClickUntil = 0;
 
   // DOM References
   const el = {};
@@ -56,6 +58,8 @@
     el.mobileTabListBtn = document.getElementById('mobile-tab-list-btn');
     el.mobileTabCalendarBtn = document.getElementById('mobile-tab-calendar-btn');
     el.mobileTabAddBtn = document.getElementById('mobile-tab-add-btn');
+    el.mobileTabQuickBackdrop = document.getElementById('mobile-tab-quick-backdrop');
+    el.mobileTabQuickMenu = document.getElementById('mobile-tab-quick-menu');
     el.searchInput = document.getElementById('search-input');
     el.searchClearBtn = document.getElementById('search-clear-btn');
     el.smartViewsList = document.getElementById('smart-views-list');
@@ -2284,8 +2288,162 @@ function renderTaskCard(task, state, isSimple) {
     el.sidebarCloseBtn.addEventListener('click', closeSidebar);
     el.sidebarBackdrop.addEventListener('click', closeSidebar);
 
+    // Mobile Bottom Tab Bar Quick Menu (Swipe-up)
+    const MOBILE_QUICK_LIST_ITEMS = [
+      { id: 'inbox', label: 'INBOX', icon: 'inbox' },
+      { id: 'all', label: 'すべて', icon: 'layers' },
+      { id: 'today', label: '今日', icon: 'sun' },
+      { id: 'next7', label: '次の7日', icon: 'calendar' },
+      { id: 'overdue_unscheduled', label: '未スケ・遅延', icon: 'alert' }
+    ];
+
+    const MOBILE_QUICK_CAL_ITEMS = [
+      { value: '1', label: '1日' },
+      { value: '3', label: '3日' },
+      { value: '4', label: '4日' },
+      { value: 'week', label: '週' },
+      { value: 'month', label: '月' }
+    ];
+
+    function closeMobileQuickMenu() {
+      activeMobileQuickMenu = null;
+      el.mobileTabQuickBackdrop?.classList.add('hidden');
+      el.mobileTabQuickMenu?.classList.add('hidden');
+    }
+
+    function openMobileQuickMenu(type, anchorBtn) {
+      if (!el.mobileTabQuickMenu || !el.mobileTabQuickBackdrop || !anchorBtn) return;
+      closeSidebar();
+      const state = State.getState();
+      activeMobileQuickMenu = type;
+
+      if (type === 'list') {
+        const counts = State.getSidebarCounts();
+        el.mobileTabQuickMenu.innerHTML = MOBILE_QUICK_LIST_ITEMS.map((item) => {
+          const isActive = !isCalendarView && state.activeNav.type === 'smart' && state.activeNav.id === item.id;
+          const count = counts.smart[item.id] ?? 0;
+          return `
+            <button type="button" class="mobile-tab-quick-item ${isActive ? 'is-active' : ''}" data-quick-list-id="${item.id}" role="menuitem">
+              <span class="mobile-tab-quick-item-left">
+                ${getSmartViewIcon(item.icon)}
+                <span>${escapeHtml(item.label)}</span>
+              </span>
+              <span class="mobile-tab-quick-count">${count}</span>
+            </button>
+          `;
+        }).join('');
+      } else {
+        const rawCalDays = state.settings.calendarDays;
+        const currentCalDays = (rawCalDays === 'week' || rawCalDays === 'month') ? rawCalDays : String(Number(rawCalDays) || 7);
+        el.mobileTabQuickMenu.innerHTML = MOBILE_QUICK_CAL_ITEMS.map((item) => {
+          const isActive = isCalendarView && currentCalDays === item.value;
+          return `
+            <button type="button" class="mobile-tab-quick-item ${isActive ? 'is-active' : ''}" data-quick-cal-days="${item.value}" role="menuitem">
+              <span>${escapeHtml(item.label)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // ボタンの中央付近に配置（画面端からはみ出さないよう調整）
+      el.mobileTabQuickBackdrop.classList.remove('hidden');
+      el.mobileTabQuickMenu.classList.remove('hidden');
+      const btnRect = anchorBtn.getBoundingClientRect();
+      const menuWidth = el.mobileTabQuickMenu.offsetWidth || 164;
+      const centerX = btnRect.left + btnRect.width / 2;
+      const clampedLeft = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, centerX - menuWidth / 2));
+      el.mobileTabQuickMenu.style.left = `${clampedLeft}px`;
+    }
+
+    function bindMobileTabSwipeUp(btn, menuType) {
+      if (!btn) return;
+      let startX = 0;
+      let startY = 0;
+      let triggered = false;
+
+      btn.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        triggered = false;
+      }, { passive: true });
+
+      btn.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1 || triggered) return;
+        if (menuType === 'list' && isCalendarView) return;
+        if (menuType === 'calendar' && !isCalendarView) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (dy < -22 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          triggered = true;
+          if (e.cancelable) e.preventDefault();
+          suppressMobileTabClickUntil = Date.now() + 380;
+          openMobileQuickMenu(menuType, btn);
+        }
+      }, { passive: false });
+
+      btn.addEventListener('touchend', () => {
+        triggered = false;
+      }, { passive: true });
+
+      btn.addEventListener('touchcancel', () => {
+        triggered = false;
+      }, { passive: true });
+    }
+
+    bindMobileTabSwipeUp(el.mobileTabListBtn, 'list');
+    bindMobileTabSwipeUp(el.mobileTabCalendarBtn, 'calendar');
+
+    el.mobileTabQuickBackdrop?.addEventListener('click', closeMobileQuickMenu);
+
+    el.mobileTabQuickMenu?.addEventListener('click', (e) => {
+      const listBtn = e.target.closest('[data-quick-list-id]');
+      if (listBtn) {
+        const navId = listBtn.getAttribute('data-quick-list-id');
+        if (isCalendarView) {
+          el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
+          Calendar.saveScrollPosition(el.calendarViewSection);
+          Calendar.stopNowUpdater();
+          isCalendarView = false;
+        }
+        State.setActiveNav('smart', navId);
+        el.mobileTabQuickMenu.querySelectorAll('[data-quick-list-id]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-quick-list-id') === navId);
+        });
+        return;
+      }
+
+      const calBtn = e.target.closest('[data-quick-cal-days]');
+      if (calBtn) {
+        const rawNext = calBtn.getAttribute('data-quick-cal-days');
+        const nextDays = (rawNext === 'week' || rawNext === 'month') ? rawNext : Number(rawNext);
+        const rawPrev = State.getState().settings.calendarDays;
+        const prevDays = (rawPrev === 'week' || rawPrev === 'month') ? rawPrev : (Number(rawPrev) || 7);
+        if (!calendarWeekStart) {
+          calendarWeekStart = getTodayStr();
+        }
+        if (nextDays === 'month' && !calendarSelectedDate) {
+          calendarSelectedDate = calendarWeekStart;
+        }
+        if (nextDays !== prevDays) {
+          if (nextDays === 'month' && prevDays !== 'month') {
+            Calendar.saveScrollPosition(el.calendarViewSection);
+          }
+          isCalendarView = true;
+          State.updateSettings({ calendarDays: nextDays });
+        } else if (!isCalendarView) {
+          isCalendarView = true;
+          renderAll();
+        }
+        el.mobileTabQuickMenu.querySelectorAll('[data-quick-cal-days]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-quick-cal-days') === rawNext);
+        });
+      }
+    });
+
     // Mobile Bottom Tab Bar controls
     el.mobileTabMenuBtn?.addEventListener('click', () => {
+      closeMobileQuickMenu();
       if (el.sidebar?.classList.contains('open')) {
         closeSidebar();
       } else {
@@ -2294,6 +2452,8 @@ function renderTaskCard(task, state, isSimple) {
     });
 
     el.mobileTabListBtn?.addEventListener('click', () => {
+      if (Date.now() < suppressMobileTabClickUntil) return;
+      closeMobileQuickMenu();
       closeSidebar();
       if (isCalendarView) {
         el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
@@ -2305,6 +2465,8 @@ function renderTaskCard(task, state, isSimple) {
     });
 
     el.mobileTabCalendarBtn?.addEventListener('click', () => {
+      if (Date.now() < suppressMobileTabClickUntil) return;
+      closeMobileQuickMenu();
       closeSidebar();
       if (!isCalendarView) {
         el.calendarViewSection?.classList.remove('cal-slide-next', 'cal-slide-prev');
@@ -2315,6 +2477,7 @@ function renderTaskCard(task, state, isSimple) {
     });
 
     el.mobileTabAddBtn?.addEventListener('click', () => {
+      closeMobileQuickMenu();
       closeSidebar();
       handleTaskAddButtonClick('detail');
     });
