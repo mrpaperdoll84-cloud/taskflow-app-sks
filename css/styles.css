@@ -6728,6 +6728,12 @@ button:disabled {
   inset: 0;
   z-index: 60;
   background: rgba(15, 23, 42, 0.16);
+  animation: mobileQuickBackdropIn 0.14s ease-out;
+}
+
+.mobile-tab-quick-backdrop.is-closing {
+  pointer-events: none;
+  animation: mobileQuickBackdropOut 0.14s ease-in forwards;
 }
 
 .mobile-tab-quick-menu {
@@ -6747,6 +6753,21 @@ button:disabled {
   animation: mobileQuickMenuIn 0.14s ease-out;
 }
 
+.mobile-tab-quick-menu.is-closing {
+  pointer-events: none;
+  animation: mobileQuickMenuOut 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes mobileQuickBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mobileQuickBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @keyframes mobileQuickMenuIn {
   from {
     opacity: 0;
@@ -6755,6 +6776,17 @@ button:disabled {
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mobileQuickMenuOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.9);
   }
 }
 
