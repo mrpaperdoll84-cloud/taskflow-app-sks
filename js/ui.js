@@ -2631,47 +2631,200 @@ function renderTaskCard(task, state, isSimple) {
     if (el.calendarViewSection) {
       let swipeStartX = 0;
       let swipeStartY = 0;
+      let swipeStartTime = 0;
       let swipeTracking = false;
+      let isHorizontalSliding = false;
+      let currentSlideDx = 0;
+      let suppressCalendarClickUntil = 0;
+
+      const getSlideTargets = () => Array.from(
+        el.calendarViewSection.querySelectorAll('.vcal-days-header-grid, .vcal-allday-grid, .vcal-days-grid')
+      );
+
+      const applySlideTransform = (dx, withTransition = false) => {
+        getSlideTargets().forEach((target) => {
+          target.style.transition = withTransition ? 'transform 0.18s ease' : 'none';
+          target.style.transform = dx === 0 ? '' : `translateX(${dx}px)`;
+        });
+      };
+
+      const clearSlideTransform = () => {
+        getSlideTargets().forEach((target) => {
+          target.style.transition = '';
+          target.style.transform = '';
+        });
+      };
+
+      const shiftCalendarByDays = (dayDelta) => {
+        if (!dayDelta) return;
+        const state = State.getState();
+        const dir = dayDelta > 0 ? 1 : -1;
+        const steps = Math.abs(dayDelta);
+        let nextStart = ensureCalendarWeekStart(state);
+        for (let i = 0; i < steps; i += 1) {
+          nextStart = Calendar.shiftStartDate(nextStart, state, dir, false);
+        }
+        calendarWeekStart = nextStart;
+        renderAll();
+
+        // 再描画後、新しく出現した日付列だけにアニメーション用クラスを付与
+        const headers = el.calendarViewSection.querySelectorAll('.vcal-day-header');
+        const alldayCells = el.calendarViewSection.querySelectorAll('.vcal-allday-cell');
+        const dayCols = el.calendarViewSection.querySelectorAll('.vcal-day-col');
+        const total = headers.length;
+        if (total === 0) return;
+
+        const revealCount = Math.min(steps, total);
+        const startIdx = dir > 0 ? total - revealCount : 0;
+        const endIdx = dir > 0 ? total : revealCount;
+        const animClass = dir > 0 ? 'is-new-day-next' : 'is-new-day-prev';
+
+        const animatedNodes = [];
+        for (let i = startIdx; i < endIdx; i += 1) {
+          [headers[i], alldayCells[i], dayCols[i]].forEach((node) => {
+            if (!node) return;
+            node.classList.remove('is-new-day-next', 'is-new-day-prev');
+            void node.offsetWidth;
+            node.classList.add(animClass);
+            animatedNodes.push(node);
+          });
+        }
+
+        window.setTimeout(() => {
+          animatedNodes.forEach((node) => {
+            node.classList.remove(animClass);
+          });
+        }, 480);
+      };
+
+      el.calendarViewSection.addEventListener('click', (e) => {
+        if (Date.now() < suppressCalendarClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
 
       el.calendarViewSection.addEventListener('touchstart', (e) => {
         if (!isCalendarView || e.touches.length !== 1) {
           swipeTracking = false;
+          isHorizontalSliding = false;
           return;
         }
         if (e.target?.closest?.('.vcal-resize-handle, .vcal-check-btn, .vcal-event.is-resize-mode, .vcal-event.is-move-ready, .vcal-event.is-move-origin')) {
           swipeTracking = false;
+          isHorizontalSliding = false;
           return;
         }
         swipeStartX = e.touches[0].clientX;
         swipeStartY = e.touches[0].clientY;
+        swipeStartTime = Date.now();
         swipeTracking = true;
+        isHorizontalSliding = false;
+        currentSlideDx = 0;
       }, { passive: true });
 
-      el.calendarViewSection.addEventListener('touchend', (e) => {
-        if (!swipeTracking || !isCalendarView || e.changedTouches.length !== 1) {
-          swipeTracking = false;
-          return;
-        }
-        swipeTracking = false;
+      el.calendarViewSection.addEventListener('touchmove', (e) => {
+        if (!swipeTracking || !isCalendarView || e.touches.length !== 1) return;
         if (el.calendarViewSection.querySelector('.vcal-scroll-area.is-event-dragging, .vcal-event.is-move-ready, .vcal-event.is-resizing')) {
+          clearSlideTransform();
+          swipeTracking = false;
+          isHorizontalSliding = false;
           return;
         }
 
-        const dx = e.changedTouches[0].clientX - swipeStartX;
-        const dy = e.changedTouches[0].clientY - swipeStartY;
+        const dx = e.touches[0].clientX - swipeStartX;
+        const dy = e.touches[0].clientY - swipeStartY;
+
+        if (!isHorizontalSliding) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          if (Math.abs(dy) > Math.abs(dx) * 0.9) {
+            swipeTracking = false;
+            return;
+          }
+          isHorizontalSliding = true;
+        }
+
+        if (e.cancelable) e.preventDefault();
+        currentSlideDx = dx;
+        applySlideTransform(dx, false);
+      }, { passive: false });
+
+      const finishCalendarTouch = (e, cancelled = false) => {
+        if (!swipeTracking || !isCalendarView) {
+          swipeTracking = false;
+          isHorizontalSliding = false;
+          return;
+        }
+        const wasSliding = isHorizontalSliding;
+        const touch = e.changedTouches?.[0];
+        const dx = touch ? (touch.clientX - swipeStartX) : currentSlideDx;
+        const dy = touch ? (touch.clientY - swipeStartY) : 0;
+        const elapsed = Math.max(1, Date.now() - swipeStartTime);
         const absX = Math.abs(dx);
         const absY = Math.abs(dy);
+        const velocity = absX / elapsed;
 
-        if (absX < 60 || absX <= absY * 1.4) return;
-
-        if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
-          el.sortGroupPopover.classList.add('hidden');
-        }
-        shiftCalendarPeriod(dx < 0 ? 1 : -1, true);
-      }, { passive: true });
-      el.calendarViewSection.addEventListener('touchcancel', () => {
         swipeTracking = false;
-      }, { passive: true });
+        isHorizontalSliding = false;
+        currentSlideDx = 0;
+
+        if (cancelled || el.calendarViewSection.querySelector('.vcal-scroll-area.is-event-dragging, .vcal-event.is-move-ready, .vcal-event.is-resizing')) {
+          if (wasSliding) applySlideTransform(0, true);
+          return;
+        }
+
+        if (wasSliding) {
+          suppressCalendarClickUntil = Date.now() + 320;
+        }
+
+        const isFlick = absX >= 45 && velocity >= 0.45 && absX > absY * 1.4;
+        if (isFlick) {
+          if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
+            el.sortGroupPopover.classList.add('hidden');
+          }
+          clearSlideTransform();
+          shiftCalendarPeriod(dx < 0 ? 1 : -1, true);
+          return;
+        }
+
+        if (!wasSliding) return;
+
+        const dayMode = State.getState().settings.calendarDays;
+        if (dayMode === 'week' || dayMode === 'month') {
+          if (absX >= 60 && absX > absY * 1.4) {
+            clearSlideTransform();
+            shiftCalendarPeriod(dx < 0 ? 1 : -1, true);
+          } else {
+            applySlideTransform(0, true);
+          }
+          return;
+        }
+
+        const firstCol = el.calendarViewSection.querySelector('.vcal-day-col');
+        const colWidth = firstCol ? firstCol.getBoundingClientRect().width : 0;
+        if (colWidth <= 0) {
+          applySlideTransform(0, true);
+          return;
+        }
+
+        let dayDelta = Math.round(-dx / colWidth);
+        if (dayDelta === 0 && absX >= colWidth * 0.35) {
+          dayDelta = dx < 0 ? 1 : -1;
+        }
+
+        if (dayDelta !== 0) {
+          if (el.sortGroupPopover && !el.sortGroupPopover.classList.contains('hidden')) {
+            el.sortGroupPopover.classList.add('hidden');
+          }
+          clearSlideTransform();
+          shiftCalendarByDays(dayDelta);
+        } else {
+          applySlideTransform(0, true);
+        }
+      };
+
+      el.calendarViewSection.addEventListener('touchend', (e) => finishCalendarTouch(e, false), { passive: true });
+      el.calendarViewSection.addEventListener('touchcancel', (e) => finishCalendarTouch(e, true), { passive: true });
     }
 
     el.headerDetailAddBtn.addEventListener('click', () => handleTaskAddButtonClick('detail'));

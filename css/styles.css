@@ -6840,3 +6840,27 @@ button:disabled {
     display: none !important;
   }
 }
+
+/* =========================================================
+   カレンダー1日単位スライド後：新しく現れた日付列のふわっと表示
+   ========================================================= */
+@keyframes calNewDayFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.vcal-day-header.is-new-day-next,
+.vcal-allday-cell.is-new-day-next,
+.vcal-day-col.is-new-day-next,
+.vcal-day-header.is-new-day-prev,
+.vcal-allday-cell.is-new-day-prev,
+.vcal-day-col.is-new-day-prev {
+  animation: calNewDayFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
